@@ -1,0 +1,158 @@
+# Cluster local du projet Olist : Kafka (KRaft), 1 Spark Master, 2 Spark Workers, Jupyter.
+#
+# Deux modes (voir scripts/start.sh) :
+#   - ml        : master + 2 workers + jupyter          (Kafka arrêté)
+#   - streaming : + kafka (profil Compose « streaming »)
+#
+# Cible d'exécution : GitHub Codespaces, machine 4 cœurs / 16 Go (x86_64), Docker-in-Docker.
+# Somme des limites : 11 Gio en mode ml et 12,25 Gio en mode streaming, soit environ 3,75 Gio laissés
+# au système, au serveur VS Code et à dockerd. Détail du calcul dans docs/journal.md.
+# Ports liés à 127.0.0.1 : seul le transfert de ports de Codespaces (privé, authentifié GitHub) y donne accès.
+
+name: olist
+
+# Paramètres communs aux conteneurs Spark (ancre YAML réutilisée plus bas)
+x-spark-common: &spark-common
+  image: olist-spark:3.5.10
+  build:
+    context: .
+    dockerfile: docker/Dockerfile.spark
+  networks: [olist-net]
+  volumes:
+    # Choix D4 : le dossier projet est monté AU MÊME CHEMIN dans tous les conteneurs Spark.
+    # Les executors écrivent eux-mêmes les fichiers Parquet : sans dossier partagé,
+    # chaque worker garderait sa part de la sortie dans son propre conteneur.
+    - ./:/opt/workspace
+  environment:
+    # Mémoire de la JVM du démon (Master ou Worker), PAS celle des executors.
+    SPARK_DAEMON_MEMORY: 256m
+    # Les liens de l'interface Spark pointent vers localhost (ports transférés par Codespaces)
+    SPARK_PUBLIC_DNS: localhost
+  restart: unless-stopped
+
+services:
+
+  spark-master:
+    <<: *spark-common
+    hostname: spark-master
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master
+      --host spark-master --port 7077 --webui-port 8080
+    ports:
+      - "127.0.0.1:8080:8080"   # interface web du master
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/7077"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  spark-worker-1:
+    <<: *spark-common
+    hostname: spark-worker-1
+    # Le worker propose 2 cœurs et 2 Go de heap d'executor au master (choix D2-a).
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker
+      --host spark-worker-1 --webui-port 8081 --cores 2 --memory 2g
+      spark://spark-master:7077
+    ports:
+      - "127.0.0.1:8081:8081"
+    # Limite cgroup du conteneur : elle couvre le démon (~0,35 Go), la JVM de l'executor
+    # (2 Go de heap + ~0,5 Go hors heap) et les 2 processus Python (~0,7 Go), soit environ 3,55 Go.
+    mem_limit: ${WORKER_MEM_LIMIT:-4g}
+    depends_on:
+      spark-master: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8081"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  spark-worker-2:
+    <<: *spark-common
+    hostname: spark-worker-2
+    command: >
+      /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker
+      --host spark-worker-2 --webui-port 8082 --cores 2 --memory 2g
+      spark://spark-master:7077
+    ports:
+      - "127.0.0.1:8082:8082"
+    mem_limit: ${WORKER_MEM_LIMIT:-4g}
+    depends_on:
+      spark-master: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8082"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  jupyter:
+    image: olist-jupyter:3.5.10
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.jupyter
+    # Le nom d'hôte « jupyter » devient spark.driver.host : les executors s'y reconnectent.
+    hostname: jupyter
+    networks: [olist-net]
+    volumes:
+      - ./:/opt/workspace
+    environment:
+      # Jeton lu dans .env (non versionné, généré par scripts/start.sh)
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:?définir JUPYTER_TOKEN dans .env (scripts/start.sh le fait)}
+    ports:
+      - "127.0.0.1:8888:8888"   # JupyterLab
+      - "127.0.0.1:4040:4040"   # interface du driver Spark (jobs, stages, executors)
+    # Driver (1 Go de heap, ~1,4 Go au total) + noyau Python (toPandas pour les graphiques) + serveur Jupyter
+    mem_limit: 2560m
+    depends_on:
+      spark-master: { condition: service_healthy }
+    restart: unless-stopped
+
+  kafka:
+    image: apache/kafka:4.3.2
+    profiles: ["streaming"]          # lancé seulement en mode streaming (étape 2)
+    hostname: kafka
+    networks: [olist-net]
+    environment:
+      # --- KRaft : un seul nœud qui est à la fois broker et contrôleur (plus de ZooKeeper) ---
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Identifiant de cluster fixe : le volume de données reste valide d'un redémarrage à l'autre
+      CLUSTER_ID: cREiglvkRlqtfDng1SQoJg
+      # --- Deux listeners : interne (conteneurs) et externe (terminal du Codespace) ---
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      # --- Un seul broker : facteur de réplication 1 pour les topics internes ---
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Les topics se créent explicitement (partitions choisies à l'étape 2), jamais par erreur de frappe
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Heap JVM modeste : 1 broker et 1 topic, quelques milliers de messages
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx768m
+    ports:
+      - "127.0.0.1:9094:9094"   # producteur lancé depuis le terminal du Codespace
+    volumes:
+      - kafka-data:/var/lib/kafka/data   # les messages survivent à un redémarrage
+    mem_limit: 1280m
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+networks:
+  olist-net:
+    name: olist-net
+    driver: bridge
+
+volumes:
+  kafka-data:
+    name: olist-kafka-data

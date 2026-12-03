@@ -77,8 +77,96 @@ Les 9 fichiers attendus sont présents. Points à retenir :
 Images : 14 (3,85 Go) ; conteneurs arrêtés : 13 (52 Mo) ; volumes : 3 (141 Mo, **on n'y touche pas**) ; cache de build : 1,7 Go.
 Ces données viennent d'autres projets (sante-uadb, detection-tumeurs). Liste de suppression soumise à l'étudiant avant toute action.
 
+### Nettoyage Docker (avec accord de l'étudiant)
+- Supprimés : 10 conteneurs arrêtés du projet Compose `sante-uadb`, les 6 images `sante-uadb/*` et le cache de build (1,7 Go), avec `docker rm` sans `-v`.
+- Conservés : **tous les volumes** (dont `sante-uadb_donnees-postgres`), tout `detection-tumeurs-cerebrales-irm`, les images tierces (grafana, prometheus, postgres, nginx).
+- Disque libre : 9,1 Go → **11 Go**.
+
+## Étape 1 — Cluster Docker (écrite ; vérifications à faire dans Codespaces)
+
+### Choix validés
+| | Choix | Raison |
+|---|---|---|
+| D1 | `docker/Dockerfile.spark` (base commune) puis `docker/Dockerfile.jupyter` construit à partir d'elle (+ jupyterlab) | Même Python et même PySpark pour le driver et les executors ; rôles séparés |
+| D2 | 2 workers × 2 cœurs, executor de 512 Mo de heap | 4 tâches en parallèle, donc `num_workers=4` possible pour XGBoost (mode barrière) |
+| D3 | Jars Kafka téléchargés au build, vérifiés par SHA-1 | Fonctionne hors ligne, reproductible, présent sur tous les nœuds |
+| D4 | Dossier projet monté sur `/opt/workspace` dans tous les conteneurs Spark | Les executors écrivent eux-mêmes le Parquet : il faut un système de fichiers partagé |
+| + | Kafka dans un profil Compose `streaming` | Il n'est lancé qu'à l'étape 2, ce qui libère 640 Mo pendant le ML |
+
+### Budget mémoire, cible GitHub Codespaces (4 cœurs / 16 Go, x86_64)
+Le conteneur worker contient **3 consommateurs** de mémoire, et la limite cgroup Docker s'applique à leur total :
+
+| Dans un worker | Estimation |
+|---|---:|
+| JVM du démon Worker (`SPARK_DAEMON_MEMORY` = 256 Mo + métadonnées et threads) | ~0,35 Go |
+| JVM de l'executor (heap `spark.executor.memory` = 2 Go + ~0,5 Go hors heap) | ~2,5 Go |
+| Processus Python : 1 par cœur actif, soit 2 (pandas, pyarrow, xgboost et les partitions via `mapInPandas`) | ~0,7 Go |
+| **Total estimé / limite** | **~3,55 / 4 Go** |
+
+Avec 2 Go de heap, Spark réserve 300 Mo, et 60 % du reste (~1 Go) sert à l'exécution (jointures, tris) et au cache. C'est largement suffisant pour ~100 000 commandes.
+
+| Conteneur | Réglage | mode ml | mode streaming |
+|---|---|---:|---:|
+| spark-master | démon 256 Mo | 0,5 Go | 0,5 Go |
+| spark-worker-1 | 2 cœurs, executor de 2 Go | 4 Go | 4 Go |
+| spark-worker-2 | 2 cœurs, executor de 2 Go | 4 Go | 4 Go |
+| jupyter | driver 1 Go (~1,4 Go JVM) + noyau Python (`toPandas` pour les graphiques) + serveur | 2,5 Go | 2,5 Go |
+| kafka | heap 512 à 768 Mo | — | 1,25 Go |
+| **Somme des limites** | | **11 Gio** | **12,25 Gio** |
+
+Il reste environ **3,75 Gio** pour l'OS du Codespace, le serveur VS Code (~1 Go) et dockerd.
+Côté CPU, les 4 cœurs sont partagés : les executors en déclarent 4 (2 × 2), plus le driver et Kafka. Ce léger surengagement est acceptable, car le driver et Kafka consomment peu de CPU.
+
+**`spark.executor.memoryOverhead`** (512m) : déclaré, mais **ignoré en standalone**. Seuls YARN et Kubernetes l'ajoutent au conteneur demandé ; ici, c'est la limite cgroup qui protège. La valeur est à recalibrer pour EMR (YARN) à l'étape 4.
+**`spark.executor.pyspark.memory`** : non utilisé pour l'instant. Sous Linux, il borne chaque processus Python par un `RLIMIT_AS` (mémoire **virtuelle**) égal à valeur ÷ cœurs, alors que numpy, pyarrow et OpenMP réservent beaucoup d'espace virtuel. **Hypothèse à tester.**
+**Contrôle prévu** : `docker stats` pendant le test XGBoost du notebook 00 (code de sortie 137 = conteneur tué pour dépassement mémoire).
+
+> Historique : la première version visait le Mac (VM Docker de 4,8 Gio). L'étudiant avait corrigé un premier budget à 5,75 Go qui dépassait la VM, puis une version à 4,19 / 4,31 Gio avait été calculée (executor de 512 Mo, workers à 1,4 Go). Elle a été abandonnée avec le passage à Codespaces.
+
+### Fichiers
+`docker-compose.yml`, `docker/Dockerfile.spark`, `docker/Dockerfile.jupyter`, `docker/requirements-spark.txt`, `docker/conf/spark-defaults.conf`,
+`../.devcontainer/devcontainer.json`, `scripts/get_data.sh`, `scripts/start.sh` (`ml` | `streaming`, option `--build`), `scripts/stop.sh` (`stop` ou `down`, **jamais `-v`**), `.env.example`, `notebooks/00_verification_cluster.ipynb`.
+
+### Commandes
+```bash
+bash scripts/get_data.sh          # dataset (lancé automatiquement à la création du Codespace)
+./scripts/start.sh ml --build     # 1er lancement : construit les images
+./scripts/start.sh streaming      # ajoute Kafka (étape 2)
+./scripts/stop.sh                 # arrêt (redémarrage rapide)
+./scripts/stop.sh down            # suppression des conteneurs et du réseau, volumes conservés
+```
+
+### Difficultés et solutions
+- **Réseau trop lent pour construire le cluster sur le Mac** (03-12) : 8 à 20 Ko/s mesurés, puis ~490 Ko/s sur une autre connexion, vite retombés à ~12 Ko/s.
+  Trois `docker pull` ont échoué : `TLS handshake timeout` sur `auth.docker.io`, `context deadline exceeded`, puis `unexpected EOF` sur une couche de 325 Mo.
+  Il fallait environ 1,5 Go d'images et ~150 Mo de paquets Python.
+- **Décision : faire tourner le cluster dans GitHub Codespaces** (machine 4 cœurs / 16 Go, x86_64, Docker-in-Docker). Justification :
+  - les téléchargements (Docker Hub, PyPI, Maven, Kaggle) se font sur le réseau du datacenter, et plus sur la connexion de l'étudiant ;
+  - 16 Go de RAM au lieu de 4,8 Gio : on dimensionne de façon réaliste, plus seulement pour survivre ;
+  - le navigateur n'échange que l'interface (VS Code, Spark UI, JupyterLab), ce qui reste supportable en bas débit ;
+  - architecture **x86_64 comme les instances EMR m5/m6i** : les wheels Python utilisés en local seront les mêmes que sur EMR.
+  Contreparties : quota d'heures limité (arrêter le Codespace après chaque séance), Codespace arrêté après 30 min d'inactivité et supprimé après une longue période d'inactivité, nécessité d'une connexion pour travailler.
+- Conséquences techniques du passage en x86_64 et sous Linux :
+  - `xgboost` → **`xgboost-cpu==2.1.4`** : même module, mais sans `nvidia-nccl-cu12` (~200 Mo, GPU inutile) qu'installe `xgboost` sur Linux x86_64 ;
+  - **uid de « spark » aligné sur 1000** (`vscode`) : sous Linux, le bind mount garde les droits de l'hôte, et l'uid 185 d'origine ne pourrait pas écrire le Parquet ni les checkpoints ;
+  - JupyterLab derrière le proxy Codespaces : `allow_origin_pat` sur `*.app.github.dev` pour les websockets.
+- **Dataset dans le Codespace** sans le commiter : `scripts/get_data.sh`, lancé automatiquement à la création.
+  Ordre : fichiers déjà présents, puis zip déposé à la main, puis API Kaggle avec les **secrets Codespaces** `KAGGLE_USERNAME` et `KAGGLE_KEY` (variables d'environnement passées à curl par stdin, jamais écrites).
+  Méthode recommandée : Kaggle. Déposer le zip de 42 Mo prendrait environ 1 h à 12 Ko/s.
+- Le `CLUSTER_ID` KRaft doit être un UUID encodé en base64 (22 caractères) ; une chaîne quelconque est refusée.
+- `pyspark` n'est pas installé par pip : il est déjà dans l'image. Une seconde copie risquerait d'avoir une version différente de la JVM.
+
 ## Captures à faire
 
 | Fichier | Quoi montrer | Étape |
 |---|---|---|
 | `docs/captures/00_environnement.png` | Terminal : `uname -m`, `docker version`, `docker compose version` | 0 |
+| `docs/captures/01_compose_ps.png` | `./scripts/start.sh ml` puis `docker compose ps` : 4 conteneurs `healthy` / `running` | 1 |
+| `docs/captures/02_spark_master_ui_workers.png` | http://localhost:8080 : 2 workers ALIVE (2 cœurs, 512 Mo) et l'application « 00-verification-cluster » en RUNNING | 1 |
+| `docs/captures/03_jupyter_session_cluster.png` | Notebook 00, sortie de la 1re cellule : `spark://spark-master:7077` et parallélisme 4 | 1 |
+| `docs/captures/04_spark_job_executors.png` | http://localhost:4040/executors : driver + 2 executors (spark-worker-1/2) avec leurs tâches terminées | 1 |
+| `docs/captures/05_taches_par_worker.png` | Sortie de la cellule « Tâches par worker » et page Stages (8 tâches) | 1 |
+| `docs/captures/06_xgboost_sur_executors.png` | Tableau des versions renvoyé par les 2 executors, puis le test XGBoost distribué | 1 |
+| `docs/captures/07_logs_worker.png` | `docker compose logs spark-worker-1 \| grep -i executor` : lancement de l'executor | 1 |
+| `docs/captures/08_docker_stats.png` | `docker stats --no-stream` pendant le test XGBoost : mémoire sous les limites | 1 |
+| `docs/captures/09_kafka_up.png` | `./scripts/start.sh streaming` puis `kafka-topics.sh --list` qui répond | 1 |

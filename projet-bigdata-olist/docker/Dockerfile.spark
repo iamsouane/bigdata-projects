@@ -1,0 +1,54 @@
+# Image commune au master, aux 2 workers, et base de l'image Jupyter.
+# Comme tous les nœuds partent de la même image, ils ont exactement la même
+# version de Java, Spark, Python et des bibliothèques. C'est indispensable pour PySpark.
+#
+# Base officielle Apache, multi-architecture (fonctionne sur puce Apple / arm64) :
+#   Spark 3.5.10, Scala 2.12, Java 17 (Temurin), Python 3.10 (Ubuntu 22.04)
+FROM apache/spark:3.5.10-scala2.12-java17-python3-ubuntu
+
+USER root
+
+# ---------------------------------------------------------------------------
+# 1) Connecteur Kafka pour Structured Streaming, téléchargé AU BUILD (choix D3)
+#    pour qu'il soit présent sur tous les nœuds, sans réseau au lancement.
+#    Versions lues dans le POM Maven de spark-sql-kafka-0-10_2.12:3.5.10.
+#    Chaque jar est vérifié avec la somme SHA-1 publiée par Maven Central.
+# ---------------------------------------------------------------------------
+ARG MAVEN=https://repo1.maven.org/maven2
+RUN set -eux; \
+    for path in \
+      org/apache/spark/spark-sql-kafka-0-10_2.12/3.5.10/spark-sql-kafka-0-10_2.12-3.5.10.jar \
+      org/apache/spark/spark-token-provider-kafka-0-10_2.12/3.5.10/spark-token-provider-kafka-0-10_2.12-3.5.10.jar \
+      org/apache/kafka/kafka-clients/3.4.1/kafka-clients-3.4.1.jar \
+      org/apache/commons/commons-pool2/2.11.1/commons-pool2-2.11.1.jar ; \
+    do \
+      jar="$SPARK_HOME/jars/$(basename "$path")"; \
+      python3 -c "import urllib.request,sys; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])" "$MAVEN/$path" "$jar"; \
+      expected="$(python3 -c "import urllib.request,sys; print(urllib.request.urlopen(sys.argv[1]).read().decode().split()[0])" "$MAVEN/$path.sha1")"; \
+      echo "$expected  $jar" | sha1sum -c -; \
+      chmod 644 "$jar"; \
+    done
+
+# ---------------------------------------------------------------------------
+# 2) Dépendances Python pour le ML distribué (XGBoost compris), installées
+#    à l'avance sur les nœuds qui exécutent les tâches (exigence 6.3).
+# ---------------------------------------------------------------------------
+COPY docker/requirements-spark.txt /tmp/requirements-spark.txt
+RUN pip3 install --no-cache-dir -r /tmp/requirements-spark.txt && rm /tmp/requirements-spark.txt
+
+# 3) Configuration Spark commune (master, mémoire, partitions, fuseau horaire)
+COPY docker/conf/spark-defaults.conf $SPARK_HOME/conf/spark-defaults.conf
+
+# 4) Aligner l'uid de « spark » sur celui de l'utilisateur de l'hôte (1000 = « vscode » dans Codespaces).
+#    Sous Linux, un bind mount garde les droits de l'hôte : avec l'uid 185 d'origine, les executors
+#    ne pourraient pas écrire leur Parquet ni leurs checkpoints dans /opt/workspace (Permission denied).
+ARG SPARK_UID=1000
+RUN set -eux; \
+    groupmod -g "$SPARK_UID" spark; \
+    usermod -u "$SPARK_UID" -g "$SPARK_UID" spark; \
+    mkdir -p /opt/workspace; \
+    chown -R spark:spark /opt/spark /opt/workspace
+WORKDIR /opt/workspace
+
+# On ne garde pas root : les processus Spark tournent avec l'utilisateur non privilégié « spark ».
+USER spark

@@ -1,0 +1,45 @@
+// Environnement GitHub Codespaces du projet Big Data Olist (projet-bigdata-olist/).
+// Codespaces ne lit ce fichier qu'à la racine du dépôt : il ouvre directement le sous-dossier du projet.
+{
+  "name": "Projet Big Data Olist (Kafka + Spark + Jupyter)",
+
+  // Image Ubuntu minimale de Microsoft (x86_64), avec git, curl et unzip
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-22.04",
+
+  "features": {
+    // Démon Docker DANS le Codespace (docker-in-docker) : les chemins des bind mounts
+    // (./ -> /opt/workspace) sont ceux du Codespace, ce que suppose notre docker-compose.yml.
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+
+  // Machine minimale exigée : 4 cœurs / 16 Go / 32 Go de disque (Codespaces choisit au moins ce type)
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb",
+    "storage": "32gb"
+  },
+
+  "workspaceFolder": "/workspaces/bigdata-projects/projet-bigdata-olist",
+  "remoteUser": "vscode",
+
+  // Ports transférés : privés par défaut (accès réservé à ton compte GitHub)
+  "forwardPorts": [8080, 8081, 8082, 4040, 8888, 9094],
+  "portsAttributes": {
+    "8080": { "label": "Spark Master UI", "onAutoForward": "silent" },
+    "8081": { "label": "Spark Worker 1 UI", "onAutoForward": "silent" },
+    "8082": { "label": "Spark Worker 2 UI", "onAutoForward": "silent" },
+    "4040": { "label": "Spark Driver UI", "onAutoForward": "silent" },
+    "8888": { "label": "JupyterLab", "onAutoForward": "notify" },
+    "9094": { "label": "Kafka (externe)", "onAutoForward": "silent" }
+  },
+
+  // Secrets recommandés : Codespaces les demande à la création et les injecte en variables
+  // d'environnement. Ils ne sont JAMAIS écrits dans le dépôt.
+  "secrets": {
+    "KAGGLE_USERNAME": { "description": "Nom d'utilisateur Kaggle (téléchargement du dataset Olist)" },
+    "KAGGLE_KEY": { "description": "Clé API Kaggle (kaggle.com > Settings > API > Create Legacy API Key)" }
+  },
+
+  // Une fois le Codespace créé : récupère le dataset dans data/raw/olist/ (ignoré par git)
+  "postCreateCommand": "bash scripts/get_data.sh"
+}
