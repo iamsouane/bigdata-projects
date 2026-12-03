@@ -1,0 +1,45 @@
+# --- Données (jamais dans git : volumineuses et sous licence Kaggle) ---
+data/
+*.csv
+*.zip
+*.parquet
+
+# --- Sorties Spark / streaming ---
+checkpoints/
+**/checkpoint*/
+output/
+outputs/
+spark-warehouse/
+metastore_db/
+derby.log
+*.crc
+_SUCCESS
+
+# --- Modèles entraînés localement ---
+models/
+*.ubj
+*.model
+
+# --- Secrets et identifiants AWS (règle 8) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*accessKeys*.csv
+credentials
+.aws/
+aws_credentials*
+
+# --- Python / Jupyter ---
+venv/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# --- Système / éditeurs ---
+.DS_Store
+.idea/
+.vscode/
+*.log
