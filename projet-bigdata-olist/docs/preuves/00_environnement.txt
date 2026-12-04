@@ -1,0 +1,8 @@
+# uname -m
+arm64
+
+# docker version (client/serveur)
+client 29.8.2 / serveur 29.8.2
+
+# docker compose version
+Docker Compose version v5.6.0

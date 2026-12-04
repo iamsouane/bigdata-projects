@@ -1,0 +1,9 @@
+# docker compose logs spark-worker-1 spark-worker-2 | grep -i executor  (04-12-2026 05:15)
+spark-worker-1-1  | 26/12/04 05:13:44 INFO Worker: Asked to launch executor app-20261204051344-0001/1 for 00-verification-cluster
+spark-worker-1-1  | 26/12/04 05:14:12 INFO Worker: Executor app-20261204051344-0001/1 finished with state KILLED message Runner thread for executor app-20261204051344-0001/1 interrupted exitStatus 143
+spark-worker-1-1  | 26/12/04 05:14:39 INFO Worker: Asked to launch executor app-20261204051439-0002/1 for demo-captures
+spark-worker-2-1  | 26/12/04 05:00:31 INFO Worker: Asked to launch executor app-20261204050031-0000/0 for test-cluster
+spark-worker-2-1  | 26/12/04 05:00:39 INFO Worker: Executor app-20261204050031-0000/0 finished with state KILLED message Runner thread for executor app-20261204050031-0000/0 interrupted exitStatus 0
+spark-worker-2-1  | 26/12/04 05:13:44 INFO Worker: Asked to launch executor app-20261204051344-0001/0 for 00-verification-cluster
+spark-worker-2-1  | 26/12/04 05:14:12 INFO Worker: Executor app-20261204051344-0001/0 finished with state KILLED message Runner thread for executor app-20261204051344-0001/0 interrupted exitStatus 0
+spark-worker-2-1  | 26/12/04 05:14:39 INFO Worker: Asked to launch executor app-20261204051439-0002/0 for demo-captures

@@ -208,16 +208,25 @@ Un client se connecte à l'adresse d'amorçage, puis le broker lui répond avec 
 
 ## Captures à faire
 
-Ranger les images dans `docs/captures/` ; elles sont référencées dans `docs/rapport.md`.
+Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
+Les sorties de terminal sont aussi sauvées en texte dans `docs/preuves/` (00, 01, 07, 08, 09) : preuve de secours si une capture manque.
+Les captures des pages web (8080, 4040) se font quand une application Spark est active ; sinon la page est vide.
+Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : ses sorties sont enregistrées dans le fichier et visibles à l'ouverture dans JupyterLab.
 
-| Fichier | Quoi montrer | Étape |
-|---|---|---|
-| `00_environnement.png` | Terminal : `uname -m`, `docker version`, `docker compose version` | 0 |
-| `01_compose_ps.png` | `docker compose --profile streaming ps` : 5 conteneurs `healthy` | 1 bis |
-| `02_spark_master_ui_workers.png` | http://localhost:8080 : 2 workers ALIVE (2 cœurs, 512 Mo) et l'application en RUNNING | 1 bis |
-| `03_jupyter_session_cluster.png` | Notebook 00, 1re cellule : `spark://spark-master:7077` et parallélisme | 1 bis |
-| `04_spark_job_executors.png` | http://localhost:4040/executors : driver + 2 executors avec leurs tâches | 1 bis |
-| `05_taches_par_worker.png` | Cellule « Tâches par worker » (4 + 4) et page Stages | 1 bis |
-| `06_xgboost_sur_executors.png` | Notebook 00 : versions renvoyées par les 2 executors, puis test XGBoost distribué (**cellules pas encore exécutées**) | 1 bis |
-| `07_docker_stats.png` | `docker stats --no-stream` : mémoire sous les limites | 1 bis |
-| `08_kafka_healthy.png` | `docker compose --profile streaming ps kafka` : `healthy` | 1 bis |
+| Fichier | Quoi montrer | Étape | État |
+|---|---|---|---|
+| `00_environnement.png` | `uname -m`, versions Docker et Compose | 0 | ✅ rendu texte |
+| `01_compose_ps.png` | 5 conteneurs, Kafka et Spark `healthy` | 1 bis | ✅ rendu texte |
+| `02_spark_master_ui_workers.png` | UI du master : 2 workers ALIVE (2 cœurs, 512 MiB) | 1 bis | ✅ capture (pas d'application en RUNNING visible : à refaire si possible) |
+| `03_jupyter_session_cluster.png` | Notebook 00, cellule 1 : `spark://spark-master:7077`, parallélisme 8 | 1 bis | ✅ capture |
+| `03b_executors_enregistres.png` | Notebook 00, cellule 2 : driver + 2 executors enregistrés | 1 bis | ✅ capture |
+| `04_spark_job_executors.png` | UI du driver /executors : driver + 2 executors, 19 tâches | 1 bis | ✅ capture |
+| `05_taches_par_worker.png` | Notebook 00, cellule « tâches par worker » : 4 + 4 | 1 bis | ❌ à faire |
+| `06_xgboost_sur_executors.png` | Fin de l'entraînement XGBoost distribué (11,1 s) et prédictions | 1 bis | ✅ capture |
+| `06b_versions_executors.png` | Notebook 00 : tableau des versions renvoyées par les 2 workers | 1 bis | ❌ à faire |
+| `07_docker_stats.png` | Mémoire sous les limites pendant un job | 1 bis | ✅ rendu texte |
+| `08_kafka_healthy.png` | Kafka `healthy`, port 9092 ouvert | 1 bis | ✅ rendu texte |
+| `09_logs_workers.png` | Logs des workers : « Asked to launch executor » | 1 bis | ✅ rendu texte |
+
+Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.
+Captures Safari recadrées sous la barre d'onglets (pas d'onglets personnels dans le rapport).
