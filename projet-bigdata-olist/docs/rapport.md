@@ -61,6 +61,21 @@
 
 ![Taux de retard par mois et selon la distance](captures/16_eda_retard_mois_distance.png)
 
-*Modèles et métriques : étape 3b, à écrire.*
+**Protocole.** Pipeline Spark ML appris sur le train seul (plafonnement des outliers aux quantiles 1 %/99 %, imputation par la médiane, `StringIndexer` + `OneHotEncoder`, `VectorAssembler`, et pour la LR `log1p` + standardisation). Déséquilibre traité par des poids de classe (un retard pèse 15,5), sans duplication. 14 configurations (LR 6, RF 4, XGBoost distribué avec `xgboost.spark` 4) entraînées sur le train et comparées sur la validation. Critère : **PR-AUC** ; seuil de décision : celui qui maximise **F2** (un retard manqué coûte plus qu'une alerte inutile). `purchase_month` a été retirée : chaque mois n'apparaissant qu'une fois au train, les arbres apprenaient des événements ponctuels.
+
+| Modèle (validation, avril-mai 2018) | Precision | Recall | F1 | ROC-AUC | PR-AUC |
+|---|---:|---:|---:|---:|---:|
+| **Logistic Regression** (sans régularisation, seuil 0,57) | 0,134 | 0,586 | 0,217 | **0,750** | **0,151** |
+| Random Forest (100 arbres, profondeur 12, seuil 0,49) | 0,122 | 0,463 | 0,194 | 0,687 | 0,112 |
+| XGBoost (profondeur 4, 200 arbres, seuil 0,48) | 0,105 | 0,630 | 0,180 | 0,708 | 0,130 |
+| *Aléatoire* | | | | 0,500 | 0,056 |
+
+**Choix : régression logistique.** Meilleure PR-AUC, la plus rapide (3,8 s) et la plus simple à déployer. Les modèles flexibles se dégradent quand leur complexité augmente : avec un signal faible et des données qui dérivent, le modèle simple généralise mieux. Au seuil retenu, sur la validation, elle détecte 445 retards sur 760 au prix de 2 889 alertes inutiles (environ 6,5 alertes par vrai retard), ce qui est acceptable si l'action déclenchée est peu coûteuse (vérification, message au client).
+
+![Courbes precision-recall et F2 (validation)](captures/17_courbes_validation.png)
+
+**Test (juin-août 2018, évalué une seule fois).** Precision 0,048, recall 0,415, F1 0,086, ROC-AUC 0,624, PR-AUC 0,063 (aléatoire : 0,036). La performance chute nettement. L'analyse de dérive l'explique : à l'été 2018, Olist raccourcit ses promesses de livraison (délai promis médian 27 j en juin, 13,5 j en août) et le délai laissé au vendeur (6 → 4 jours), tandis que les livraisons accélèrent (délai réel médian 7 j contre 11 j au train). Le modèle, qui a appris « promesse courte = risque », multiplie les alertes (31 % des commandes) alors que la relation a changé : décalage des covariables et dérive de concept. **Principale limite du projet** : en production, il faudrait réentraîner régulièrement sur une fenêtre glissante et surveiller la dérive.
+
+![Dérive temporelle](captures/18_derive_temporelle.png)
 ## 5. EMR (étape 4) — à écrire
 ## 6. Conclusion — à écrire

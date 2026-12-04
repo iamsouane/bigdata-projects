@@ -1,5 +1,5 @@
 {
-  "genere_le": "2026-12-04T06:54:29",
+  "genere_le": "2026-12-04T07:15:59",
   "decoupage": {
     "debut": "2017-01-01",
     "debut_validation": "2018-04-01",
@@ -42,7 +42,6 @@
     "payment_installments_max",
     "n_payments",
     "distance_km",
-    "purchase_month",
     "approved_dow",
     "approved_hour"
   ],

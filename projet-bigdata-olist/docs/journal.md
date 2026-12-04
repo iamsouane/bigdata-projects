@@ -356,6 +356,81 @@ Une jointure normale (sort-merge) redistribue (*shuffle*) les deux tables par cl
 **3. Le test a 3,6 % de retards contre 6 % au train : effet sur la PR-AUC et la ROC-AUC ?**
 La PR-AUC d'un classifieur aléatoire vaut le taux de positifs : 0,036 sur le test contre 0,056 en validation. La precision dépend directement de la proportion de positifs (moins de retards → plus de faux positifs pour un même seuil), donc la PR-AUC du test sera mécaniquement plus basse, même si le modèle est aussi bon. La ROC-AUC compare des taux calculés **à l'intérieur** de chaque classe (TPR, FPR) : elle est insensible à la proportion de positifs, mais elle paraît optimiste quand les négatifs dominent. C'est pourquoi on compare les modèles sur un même ensemble (validation) et on commente le test à part.
 
+## Étape 3b — Pipeline, 3 familles de modèles, choix sur la validation, test, dérive (04-12-2026)
+
+### Décisions (choisies par l'étudiant)
+| Décision | Choix | Justification |
+|---|---|---|
+| E1 Déséquilibre | **Poids de classe** : retard = nb « à l'heure » / nb retards du train = **15,52**, à l'heure = 1 (`weightCol` LR et RF, `weight_col` XGBoost) | Toutes les données gardées, aucune ligne dupliquée (interdit par l'énoncé) ; les 2 classes pèsent autant dans la perte |
+| E2 Critère de choix | **PR-AUC sur la validation** | Indépendante du seuil, centrée sur la classe rare ; ROC-AUC optimiste quand les négatifs dominent ; accuracy exclue |
+| E3 Seuil | **Maximise F2** sur la validation (99 seuils, 0,01 à 0,99) | Un retard manqué (faux négatif : client mécontent, avis négatif, service client) coûte plus qu'une alerte inutile (faux positif : vérification logistique, SMS) ; F2 donne 2 fois plus de poids au recall |
+| E4 Hyperparamètres | **Grille de 14 configurations sur la validation fixe** (pas de `CrossValidator` : plis aléatoires = fuite temporelle) | Respect de la chronologie, ~3 min de calcul |
+| F1 `purchase_month` | **Retiré** (22 features) | Chaque mois n'apparaît qu'une fois au train : les arbres apprenaient des événements ponctuels. Test rapide (validation) : XGBoost ROC-AUC 0,660 avec, 0,708 sans ; LR inchangée (0,744 / 0,745) |
+| G1 Analyse de dérive | **Faite** (notebook 03, descriptive, aucune décision modifiée) | Expliquer la chute validation → test par des chiffres |
+
+### Pipeline (`ml/modeling.py`, fit sur le train, transform partout)
+Avant le pipeline (`base_frame`) : cast en double, **plafonnement aux quantiles 1 % / 99 % du train** (`approxQuantile`, ex. `shipping_limit_days` borné à [3,55 ; 18,73]), catégories manquantes → `inconnu`, poids de classe.
+Pipeline : [`SQLTransformer` log1p (LR)] → `Imputer` (médiane) → `StringIndexer` (`handleInvalid="keep"`) → `OneHotEncoder` → `VectorAssembler` (91 dimensions) → [`StandardScaler` (LR)]. Deux variantes : « linéaire » (LR) et « arbres » (RF, XGBoost, insensibles aux transformations monotones). Le modèle sauvegardé est le `PipelineModel` complet (préparation + modèle).
+Compatibilité EMR : uniquement des API Spark ≥ 3.0 et des paramètres `SparkXGBClassifier` communs à xgboost 2.1 et 3.x (`features_col`, `label_col`, `weight_col`, `num_workers`, `max_depth`, `n_estimators`, `learning_rate`, `subsample`, `colsample_bytree`, `random_state`).
+
+### Résultats sur la validation (avril-mai 2018 ; 13 579 commandes, 760 retards)
+Grille complète : `docs/preuves/17_resultats_modeles.json`. Meilleure configuration par famille :
+
+| Modèle | Configuration | Precision | Recall | F1 | ROC-AUC | PR-AUC | Seuil F2 | Entraînement |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| **Logistic Regression** | sans régularisation (`regParam=0`) | 0,134 | 0,586 | 0,217 | **0,750** | **0,151** | 0,57 | 3,8 s |
+| XGBoost | `max_depth=4`, 200 arbres | 0,105 | 0,630 | 0,180 | 0,708 | 0,130 | 0,48 | 9,8 s |
+| Random Forest | 100 arbres, profondeur 12 | 0,122 | 0,463 | 0,194 | 0,687 | 0,112 | 0,49 | 26,8 s |
+| Aléatoire | | | | | 0,500 | 0,056 | | |
+
+Matrices de confusion (validation) : LR TP 445 / FN 315 / FP 2 889 / TN 9 930 ; XGBoost 479 / 281 / 4 073 / 8 746 ; RF 352 / 408 / 2 526 / 10 293.
+Tendances de la grille : la LR s'améliore quand on **réduit** la régularisation (0,1 + L1 → PR-AUC 0,079) ; XGBoost se **dégrade** quand on augmente sa complexité (400 arbres ou profondeur 6) ; RF plafonne à 0,11. Lecture : signal faible et données qui dérivent → les modèles flexibles apprennent des particularités de 2017 qui ne se reproduisent pas.
+Remarque : avec `regParam=0`, `elasticNetParam` n'a aucun effet ; les configurations 0/0 et 0/0,5 sont le même modèle (écart à la 5e décimale).
+
+**Modèle retenu : régression logistique sans régularisation, seuil 0,57.** Conséquence pour l'étape 4 : xgboost n'est pas nécessaire sur EMR pour le modèle final.
+
+### Test (juin-août 2018 ; 18 645 commandes, 672 retards), évalué une seule fois
+| Precision | Recall | F1 | F2 | ROC-AUC | PR-AUC | TP | FN | FP | TN |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0,048 | 0,415 | 0,086 | 0,163 | 0,624 | 0,063 (aléatoire 0,036) | 279 | 393 | 5 574 | 12 399 |
+
+Chute nette par rapport à la validation. Rien n'a été modifié après avoir vu le test.
+
+### Analyse de la dérive (`notebooks/03_derive.ipynb`, `docs/captures/18_derive_temporelle.png`)
+| Ensemble | Retards réels | Proba moyenne prédite | Alertes (seuil 0,57) | Délai promis médian | Délai réel médian | ROC-AUC |
+|---|---:|---:|---:|---:|---:|---:|
+| train | 6,05 % | 0,446 | 23,5 % | 24,1 j | 10,9 j | 0,703 |
+| validation | 5,60 % | 0,463 | 24,6 % | 22,5 j | 8,8 j | 0,750 |
+| test | 3,60 % | 0,485 | 31,4 % | 20,0 j | 7,0 j | 0,624 |
+
+Mois du test : délai promis médian **27,3 j (juin) → 19,4 j (juillet) → 13,5 j (août)** ; délai limite d'expédition médian **6 j → 4 j** à partir de juillet (4 j n'existait au train qu'en janvier-février 2017) ; délai réel en baisse continue (13,4 j en février 2018 → 6,6 j en août).
+**Interprétation** : Olist a changé sa politique en été 2018 (promesses plus courtes, vendeurs pressés) pendant que les livraisons accéléraient. Le modèle a appris « promesse courte = risque » : il lève plus d'alertes en juillet-août (proba moyenne 0,52-0,54) alors que la vraie relation a changé. C'est à la fois un **décalage des covariables** (valeurs jamais vues au train) et une **dérive de concept** (le lien promesse → retard n'est plus le même). Juin est l'inverse : promesses longues, livraisons rapides, 1,2 % de retards.
+**Pistes (non réalisées, faute de temps)** : réentraîner régulièrement (fenêtre glissante), features relatives (promesse comparée à la moyenne récente de la même route), surveillance de la dérive (distribution des features et taux d'alertes) en production.
+
+### Fichiers et commandes
+`ml/modeling.py`, `notebooks/02_modeles.ipynb` (grille, choix, test ; ~3 min), `notebooks/03_derive.ipynb` (~1 min), `models/03b_LogisticRegression/` (non versionné), `docs/preuves/17_resultats_modeles.json` (configuration retenue, plafonds, poids, grille, test).
+```bash
+./scripts/start.sh ml
+docker compose exec -w /opt/workspace/notebooks jupyter jupyter nbconvert --to notebook --execute --inplace 02_modeles.ipynb
+docker compose exec -w /opt/workspace/notebooks jupyter jupyter nbconvert --to notebook --execute --inplace 03_derive.ipynb
+```
+
+### Difficultés et solutions
+- Arbres moins bons que la LR au premier essai → `purchase_month` identifiée comme source de surapprentissage temporel (F1).
+- `eval_metric="aucpr"` de XGBoost affichait la PR-AUC **du train pondéré** à chaque arbre (0,84, trompeur et verbeux) : retiré ; l'évaluation se fait sur la validation.
+- `VectorAssembler` refuse les null : `same_state` mis à 0 quand l'état du vendeur manque.
+- Graphique de dérive : échelle ×100 erronée sur la probabilité → second axe.
+
+### Questions de l'oral (réponses de référence, à reformuler)
+**1. Pourquoi un seuil de 0,57 et pas 0,5 ? Pourquoi le choisir sur la validation ?**
+0,5 n'est le bon seuil que si les probabilités sont calibrées et que les deux erreurs coûtent pareil. Ici, aucune des deux conditions : les poids de classe (×15,5) font monter les probabilités (moyenne ≈ 0,45 alors que 6 % des commandes sont en retard), et on veut privilégier le recall (F2). On teste donc 99 seuils et on garde celui qui maximise F2. Le seuil est un **hyperparamètre** : le choisir sur le test reviendrait à régler le modèle sur les données censées mesurer sa performance future, et la mesure serait trop optimiste. Le test doit rester une donnée jamais vue.
+
+**2. Coût d'une alerte vs d'un retard manqué ; pourquoi F2 ?**
+Sur la validation, au seuil 0,57 : 445 retards détectés, 315 manqués, 2 889 fausses alertes. Une fausse alerte (FP) coûte une action préventive inutile : vérifier l'expédition, relancer le vendeur, envoyer un message au client. C'est peu cher et automatisable. Un retard manqué (FN) coûte un client mécontent, un avis négatif (les avis d'Olist chutent fortement en cas de retard), des contacts avec le service client, voire une annulation. Le FN coûte plus cher, donc on accepte plus de FP pour gagner du recall : F2 pondère le recall 2 fois plus que la precision (β = 2). Le prix : une precision de 13 %, soit environ 6,5 alertes pour un vrai retard. Acceptable si l'action déclenchée est bon marché.
+
+**3. Pourquoi pas d'accuracy ?**
+Avec 96,4 % de commandes à l'heure dans le test, un modèle qui répond toujours « à l'heure » obtient **96,4 % d'accuracy** (17 973 / 18 645) et ne détecte aucun retard (recall 0). Notre modèle a une accuracy plus faible (≈ 68 %, (279 + 12 399) / 18 645) alors qu'il est plus utile. L'accuracy est dominée par la classe majoritaire : elle récompense l'inaction. On regarde donc recall, precision, F1/F2 et PR-AUC de la classe « retard ».
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
@@ -384,6 +459,9 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `14_reprise_checkpoint.png` | Checkpoint avant arrêt, arrêt, relance, batchs 15-17 qui rattrapent la coupure | 2 | ✅ rendu texte (`docs/preuves/15`) |
 | `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte |
 | `16_eda_retard_mois_distance.png` | Notebook 01 : taux de retard par mois (coupures embargo / validation / test) et selon la distance | 3a | ✅ figure générée par le notebook |
+| `17_courbes_validation.png` | Notebook 02 : courbes precision-recall et F2 selon le seuil, 3 meilleurs modèles (validation) | 3b | ✅ figure générée par le notebook |
+| `18_derive_temporelle.png` | Notebook 03 : retards réels vs proba prédite par mois ; délai promis vs réel | 3b | ✅ figure générée par le notebook |
+| `19_xgboost_stages_ui.png` | UI driver 4040, onglet *Stages* pendant le `fit` XGBoost du notebook 02 : 2 tâches (barrière) sur les 2 executors | 3b | ⏳ à faire par l'étudiant (exécuter le notebook 02 cellule par cellule dans JupyterLab) |
 
 Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.

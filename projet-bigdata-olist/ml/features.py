@@ -38,7 +38,10 @@ NUM_FEATURES = [
     "weight_total_g", "volume_total_cm3", "photos_mean",
     "payment_installments_max", "n_payments",
     "distance_km",           # distance client - vendeur principal (géolocalisation, D2 = B)
-    "purchase_month", "approved_dow", "approved_hour",
+    # purchase_month RETIRÉ (choix F1 = A, étape 3b) : chaque mois du calendrier n'existe qu'une
+    # fois dans le train ; les arbres apprenaient des événements ponctuels (Black Friday 2017,
+    # crise de février-mars 2018) -> XGBoost : ROC-AUC 0,660 avec, 0,708 sans (validation).
+    "approved_dow", "approved_hour",
 ]
 CAT_FEATURES = ["customer_state", "seller_state", "category_grp", "payment_type_main"]
 BIN_FEATURES = ["same_state"]
@@ -139,7 +142,6 @@ def build_orders(events: DataFrame, geo: DataFrame) -> DataFrame:
         .withColumn("freight_ratio", F.col("freight_total") / F.greatest(F.col("price_total"), F.lit(0.01)))
         .withColumn("distance_km", _haversine_km(F.col("c_lat"), F.col("c_lng"), F.col("s_lat"), F.col("s_lng")))
         .withColumn("same_state", (F.col("customer_state") == F.col("seller_state")).cast("int"))
-        .withColumn("purchase_month", F.month("purchase_ts"))
         .withColumn("approved_dow", F.dayofweek("approved_ts"))
         .withColumn("approved_hour", F.hour("approved_ts"))
         .withColumn("category_main", F.coalesce("category_main", F.lit("inconnue")))
