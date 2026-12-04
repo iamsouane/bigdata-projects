@@ -9,18 +9,27 @@
 # la CLI utilise le profil configuré sur la machine (~/.aws).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-B=$(grep '^S3_BUCKET=' .env | cut -d= -f2)
-REGION=${AWS_REGION:-eu-north-1}
+env_get() { grep "^$1=" .env | cut -d= -f2; }
+B=$(env_get S3_BUCKET)
+REGION=$(env_get AWS_REGION); REGION=${REGION:-us-east-1}
+# Profil de la CLI (nom seulement, jamais de clé) : compte personnel, l'autre compte bloque EMR (SCP)
+PROFILE=$(env_get AWS_PROFILE); [[ -n "$PROFILE" ]] && export AWS_PROFILE="$PROFILE"
+export AWS_DEFAULT_REGION="$REGION"
 [[ -n "$B" ]] || { echo "S3_BUCKET absent de .env" >&2; exit 1; }
 
 case "${1:-}" in
   check)
-    aws sts get-caller-identity --query Arn --output text
+    aws sts get-caller-identity --query Arn --output text | sed -E 's/[0-9]{12}/************/'
+    echo "budgets existants :"
+    aws budgets describe-budgets --account-id "$(aws sts get-caller-identity --query Account --output text)" \
+      --query 'Budgets[].{nom:BudgetName,limite:BudgetLimit.Amount,depense_du_mois:CalculatedSpend.ActualSpend.Amount}' --output table
     for r in EMR_DefaultRole EMR_EC2_DefaultRole; do
       aws iam get-role --role-name "$r" --query 'Role.RoleName' --output text 2>/dev/null || echo "$r : ABSENT"
     done
     aws iam get-instance-profile --instance-profile-name EMR_EC2_DefaultRole \
       --query 'InstanceProfile.InstanceProfileName' --output text 2>/dev/null || echo "profil d'instance EMR_EC2_DefaultRole : ABSENT"
+    echo "autres rôles liés à EMR :"
+    aws iam list-roles --query "Roles[?contains(RoleName,'EMR') || contains(RoleName,'Emr')].RoleName" --output text
     echo "versions EMR 7.x disponibles dans $REGION :"
     aws emr list-release-labels --region "$REGION" --filters Prefix=emr-7 --query 'ReleaseLabels[:3]' --output text
     echo "m5.xlarge proposé dans les zones :"
@@ -49,7 +58,8 @@ case "${1:-}" in
       --applications Name=Spark \
       --instance-groups InstanceGroupType=MASTER,InstanceCount=1,InstanceType=m5.xlarge \
                         InstanceGroupType=CORE,InstanceCount=2,InstanceType=m5.xlarge \
-      --use-default-roles \
+      --service-role "$(env_get EMR_SERVICE_ROLE)" \
+      --ec2-attributes InstanceProfile="$(env_get EMR_INSTANCE_PROFILE)" \
       --log-uri "s3://$B/logs/" \
       --steps "$STEP" \
       --auto-terminate \
