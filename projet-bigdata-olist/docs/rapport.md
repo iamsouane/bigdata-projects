@@ -83,5 +83,18 @@
 **Test (juin-août 2018, évalué une seule fois).** Precision 0,048, recall 0,415, F1 0,086, ROC-AUC 0,624, PR-AUC 0,063 (aléatoire : 0,036). La performance chute nettement. L'analyse de dérive l'explique : à l'été 2018, Olist raccourcit ses promesses de livraison (délai promis médian 27 j en juin, 13,5 j en août) et le délai laissé au vendeur (6 → 4 jours), tandis que les livraisons accélèrent (délai réel médian 7 j contre 11 j au train). Le modèle, qui a appris « promesse courte = risque », multiplie les alertes (31 % des commandes) alors que la relation a changé : décalage des covariables et dérive de concept. **Principale limite du projet** : en production, il faudrait réentraîner régulièrement sur une fenêtre glissante et surveiller la dérive.
 
 ![Dérive temporelle](captures/18_derive_temporelle.png)
-## 5. EMR (étape 4) — à écrire
+## 5. Industrialisation sur Amazon EMR (étape 4)
+**Application autonome.** `emr/train_and_score.py`, lancée par `spark-submit` avec le module partagé `ml/` (`--py-files ml.zip`). Elle relève les versions sur le driver et sur chaque executor, lit les données préparées sur S3, **réapprend** sur le train la préparation (plafonds, poids, pipeline) et **réentraîne** le modèle retenu (régression logistique, hyperparamètres et seuil 0,57 de l'étape 3b, dans `config_retenue.json`), calcule les métriques sur la validation et le test, prédit le risque de retard des commandes à scorer, puis écrit modèle, métriques et prédictions sous un `run_id`. Testée d'abord sur le cluster Docker.
+
+**Données et S3.** Les événements du streaming sont compactés (195 737 lignes, 58 → 25 Mo, sans le journal `_spark_metadata` dont les chemins sont locaux) puis envoyés avec les données préparées et l'application. Organisation : `raw/` (événements Kafka → Spark), `processed/{train,validation,test,scoring}/`, `application/`, `results/{model,metrics,predictions}/run_id=<id>/`, `logs/`. Données de test (labellisées) et commandes à scorer (sans label) sont dans des préfixes séparés et chaque prédiction porte `ensemble` et `run_id` ; les événements simulés ont été écartés dès le streaming.
+
+**Cluster.** EMR 7.14.0 (Spark 3.5.8, Python 3.11), 1 nœud primaire + 2 nœuds core m5.xlarge, créé par la CLI **avec son step** et l'option d'arrêt automatique : le cluster est **éphémère**, il lit tout dans S3, y écrit ses résultats, puis disparaît. Rôles IAM : rôle de service EMR et rôle des instances limité au bucket du projet (moindre privilège). Pas de bootstrap : le modèle retenu n'utilise que pyspark et numpy, présents sur EMR (versions vérifiées sur les nœuds core). Durée de vie 8 min 22 s, step 1 min 41 s, coût ≈ 0,10 $.
+
+**Résultat.** Step `COMPLETED`, cluster `TERMINATED`. Les métriques obtenues sur EMR sont **identiques au chiffre près** à celles du cluster local (test : ROC-AUC 0,6238, PR-AUC 0,0625, 279 retards détectés, 5 574 fausses alertes), ce qui prouve la reproductibilité et la compatibilité du code entre Spark 4.3 et 3.5. 699 des 2 196 commandes à scorer reçoivent une alerte.
+
+**Difficultés.** Compte AWS offert bloqué pour EMR par une *Service Control Policy* d'organisation → compte personnel avec un utilisateur IAM dédié ; premier cluster refusé en 40 s (sans coût) car la politique `AmazonEMRServicePolicy_v2` exige des ressources taguées `for-use-with-amazon-emr-managed-policies=true` ; envoi S3 sur une connexion de 10 à 20 Ko/s (client de transfert classique, reprises automatiques).
+
+![Cluster et step EMR](captures/20_emr_cluster_step.png)
+![Sortie du driver sur EMR](captures/21_emr_step_stdout.png)
+![Objets produits dans S3](captures/22_emr_objets_s3.png)
 ## 6. Conclusion — à écrire

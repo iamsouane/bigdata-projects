@@ -1,0 +1,40 @@
+# 2026-12-04 17:02:09 — ./emr/run_emr.sh status j-01216711EUQZCJQCTX8B (profil olist-perso, us-east-1)
+{
+    "etat": "TERMINATED",
+    "raison": "Steps completed",
+    "creation": "2026-12-04T16:50:14.555000+00:00",
+    "fin": "2026-12-04T16:58:36.887000+00:00",
+    "heures_normalisees": 24
+}
+-----------------------------------------------
+|                  ListSteps                  |
++-------+-------------------------------------+
+|  debut|  2026-12-04T16:55:03.749000+00:00   |
+|  etat |  COMPLETED                          |
+|  fin  |  2026-12-04T16:56:44.037000+00:00   |
+|  step |  train-and-score-20261204-165010    |
++-------+-------------------------------------+
+
+# Configuration du cluster
+{
+    "version": "emr-7.14.0",
+    "applications": [
+        "Spark"
+    ],
+    "roles": {
+        "service": "EMRServiceRole-TP",
+        "instances": "EMREC2Role-TP"
+    },
+    "groupes": [
+        {
+            "type": "MASTER",
+            "instance": "m5.xlarge",
+            "nombre": 1
+        },
+        {
+            "type": "CORE",
+            "instance": "m5.xlarge",
+            "nombre": 2
+        }
+    ]
+}

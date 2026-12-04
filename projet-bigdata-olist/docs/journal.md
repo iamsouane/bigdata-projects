@@ -432,7 +432,7 @@ Sur la validation, au seuil 0,57 : 445 retards détectés, 315 manqués, 2 889 f
 **3. Pourquoi pas d'accuracy ?**
 Avec 96,4 % de commandes à l'heure dans le test, un modèle qui répond toujours « à l'heure » obtient **96,4 % d'accuracy** (17 973 / 18 645) et ne détecte aucun retard (recall 0). Notre modèle a une accuracy plus faible (≈ 68 %, (279 + 12 399) / 18 645) alors qu'il est plus utile. L'accuracy est dominée par la classe majoritaire : elle récompense l'inaction. On regarde donc recall, precision, F1/F2 et PR-AUC de la classe « retard ».
 
-## Étape 4 — Application autonome et EMR (04-12-2026, en cours)
+## Étape 4 — Application autonome et EMR (04-12-2026)
 
 ### Relecture face à l'énoncé avant l'étape 4
 Couvert : 3.1, 3.2, 5.1, 5.2, 6, 7.1-7.3, sécurité (aucun secret suivi par git). À faire à l'étape 5 : **README** (livrable 2), partie **B.5** dans le rapport (volume `olist-kafka-data`, réseau `olist-net`, ressources, arrêt/redémarrage), schémas JSON et datasets dans le rapport, noms du binôme. Branche poussée sur GitHub le 04-12-2026 (sauvegarde).
@@ -491,6 +491,47 @@ docker compose exec -w /opt/workspace jupyter spark-submit --py-files $S/applica
 ```
 Résultat : réentraînement en 13 s ; validation ROC-AUC 0,7496 / PR-AUC 0,1509 ; **test ROC-AUC 0,6238 / PR-AUC 0,0625, TP 279, FP 5 574, FN 393, TN 12 399 : identique au notebook 02**. Scoring : 699 alertes sur 2 196 commandes. Executors : `spark-worker-1` et `spark-worker-2` (Python 3.12.16, numpy 2.5.5, pyspark 4.3.0).
 
+### Exécution EMR réussie (2e cluster, 04-12-2026)
+| Élément | Valeur |
+|---|---|
+| Cluster | `j-01216711EUQZCJQCTX8B`, EMR **7.14.0**, Spark, 1 primaire + 2 core **m5.xlarge**, `us-east-1c` |
+| Chronologie | créé 16:50:14 → `RUNNING` ~16:55 → step 16:55:03 → 16:56:44 (**1 min 41 s**) → `TERMINATED` 16:58:36 (« Steps completed », arrêt automatique) |
+| Step | `train-and-score-20261204-165010` : **COMPLETED** |
+| Run | `run_id = 20261204-165010` ; réentraînement 16,3 s ; programme complet 55,3 s |
+| Versions relevées | driver et **2 executors sur 2 nœuds core distincts** : Python **3.11.18**, pyspark **3.5.8+amzn.0**, numpy 1.26.4, xgboost absent (inutile pour la LR), master `yarn`, parallélisme 8 |
+| Coût | 24 heures normalisées (3 nœuds × 8, m5.xlarge arrondi à l'heure dans ce compteur) ; facturation réelle à la seconde : ~8,4 min × 3 nœuds × (0,192 $ EC2 + 0,048 $ EMR)/h ≈ **0,10 $**. 1er cluster : 0 $ |
+
+**Métriques EMR = métriques locales, au chiffre près** (preuve de reproductibilité, et de la compatibilité du code Spark 4.3 / Python 3.12 → Spark 3.5 / Python 3.11) :
+
+| Ensemble | ROC-AUC | PR-AUC | Precision | Recall | F1 | TP | FP | FN | TN |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| validation | 0,7496 | 0,1510 | 0,1335 | 0,5855 | 0,2174 | 445 | 2 889 | 315 | 9 930 |
+| test | 0,6238 | 0,0625 | 0,0477 | 0,4152 | 0,0855 | 279 | 5 574 | 393 | 12 399 |
+
+Scoring : **699 alertes sur 2 196 commandes** à scorer.
+
+**Chemins exacts des résultats** (`<bucket>` = valeur de `S3_BUCKET` dans `.env`) :
+- modèle : `s3://<bucket>/results/model/run_id=20261204-165010/` (PipelineModel complet : SQLTransformer, Imputer, StringIndexer, OneHotEncoder, VectorAssembler, StandardScaler, LogisticRegression)
+- métriques : `s3://<bucket>/results/metrics/run_id=20261204-165010/part-00000-*.txt` (JSON : métriques, configuration, plafonds, poids, versions)
+- prédictions : `s3://<bucket>/results/predictions/run_id=20261204-165010/{test,scoring}/` (Parquet : `order_id`, `prediction`, `probability_delay`, `ensemble`, `run_id`, `approved_ts`, + `is_delayed` pour le test) et `{test,scoring}_csv/` (`order_id`, `prediction`, `probability_delay`)
+- journaux EMR : `s3://<bucket>/logs/j-01216711EUQZCJQCTX8B/` (sortie du driver : `steps/<step>/stdout.gz`)
+
+Preuves : `docs/preuves/20_emr_cluster_step.txt`, `21_emr_step_stdout.txt`, `22_emr_objets_s3.txt`, `23_emr_metrics_run_20261204-165010.json` (nom du bucket et numéros de compte masqués) ; images `docs/captures/20-22_*.png`.
+
+### Commandes de l'étape 4 (reproductibles)
+```bash
+./emr/package.sh --raw                                   # data/s3_staging/ (copie du futur bucket)
+aws s3 sync data/s3_staging/ s3://<bucket>/              # connexion lente : client classic (voir difficultés)
+./emr/run_emr.sh check                                   # vérifications gratuites
+./emr/run_emr.sh create emr-7.14.0                       # cluster + step, arrêt automatique (payant)
+./emr/run_emr.sh status <cluster-id>                     # suivi
+./emr/run_emr.sh results                                 # objets produits
+```
+
+### Reste à faire (nettoyage, sur accord)
+- Supprimer le bucket du compte « crédits » (envoi inutilisé).
+- Après le rendu : retirer `AdministratorAccess` de `olist-emr` (ou supprimer l'utilisateur et sa clé), retirer la politique `Olist-S3-Access` du rôle `EMREC2Role-TP`, vider le bucket Olist si on ne le garde pas.
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
@@ -524,6 +565,9 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `19_xgboost_job_entrainement.png` | UI driver 4040, job 65 : le `fit` XGBoost = 1 stage de **2/2 tâches** | 3b | ✅ rendu WebKit |
 | `19b_xgboost_stage_detail.png` | Stage 135 : 2 tâches de 6-7 s, executor 0 sur `spark-worker-2`, executor 1 sur `spark-worker-1` | 3b | ✅ rendu WebKit |
 | `19c_xgboost_executors.png` | Onglet Executors : driver + 2 executors actifs (202 tâches chacun) | 3b | ✅ rendu WebKit (preuve texte : `docs/preuves/19_xgboost_stages.txt`) |
+| `20_emr_cluster_step.png` | Cluster EMR `TERMINATED` (« Steps completed »), step `COMPLETED`, configuration 1 + 2 m5.xlarge | 4 | ✅ rendu texte |
+| `21_emr_step_stdout.png` | Sortie du driver du step : versions sur les nœuds core, réentraînement, métriques, chemins | 4 | ✅ rendu texte |
+| `22_emr_objets_s3.png` | Objets dans S3 : raw/, processed/, application/, results/ (model, metrics, predictions par run_id) | 4 | ✅ rendu texte |
 
 Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.

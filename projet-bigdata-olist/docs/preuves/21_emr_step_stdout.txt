@@ -1,0 +1,8 @@
+# 2026-12-04 17:02:38 — sortie du driver du step (s3://<bucket>/logs/j-01216711EUQZCJQCTX8B/steps/<step>/stdout.gz), lignes [olist]
+[olist] environnement : {"driver": {"hote": "ip-172-31-16-127.ec2.internal", "python": "3.11.18", "pyspark": "3.5.8+amzn.0", "numpy": "1.26.4"}, "executors": [{"hote": "ip-172-31-16-222.ec2.internal", "python": "3.11.18", "numpy": "1.26.4", "pyspark": "3.5.8+amzn.0", "xgboost": "absent"}, {"hote": "ip-172-31-20-140.ec2.internal", "python": "3.11.18", "numpy": "1.26.4", "pyspark": "3.5.8+amzn.0", "xgboost": "absent"}], "master": "yarn", "parallelisme": 8}
+[olist] configuration retenue : {"modele": "LogisticRegression", "params": {"regParam": 0.0, "elasticNetParam": 0.5, "maxIter": 100}, "preparation_lineaire": true, "seuil": 0.57, "origine": "étape 3b, notebooks/02_modeles.ipynb : meilleure PR-AUC sur la validation (0,151) ; seuil = max F2 sur la validation", "remarque": "regParam = 0 : pas de régularisation, elasticNetParam est donc sans effet"}
+[olist] lignes : {'train': 56559, 'validation': 13579, 'test': 18645, 'scoring': 2196}
+[olist] modèle LogisticRegression réentraîné en 16.3 s (poids d'un retard = 15.52)
+[olist] validation : {"roc_auc": 0.7496, "pr_auc": 0.151, "seuil": 0.57, "tp": 445, "fp": 2889, "fn": 315, "tn": 9930, "precision": 0.1335, "recall": 0.5855, "f1": 0.2174, "f2": 0.3491}
+[olist] test : {"roc_auc": 0.6238, "pr_auc": 0.0625, "seuil": 0.57, "tp": 279, "fp": 5574, "fn": 393, "tn": 12399, "precision": 0.0477, "recall": 0.4152, "f1": 0.0855, "f2": 0.1633}
+[olist] terminé : s3://<bucket>/results/{model,metrics,predictions}/run_id=20261204-165010 | scoring : 699 alertes sur 2196 commandes
