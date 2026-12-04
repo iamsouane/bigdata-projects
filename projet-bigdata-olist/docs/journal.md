@@ -420,6 +420,7 @@ docker compose exec -w /opt/workspace/notebooks jupyter jupyter nbconvert --to n
 - `eval_metric="aucpr"` de XGBoost affichait la PR-AUC **du train pondéré** à chaque arbre (0,84, trompeur et verbeux) : retiré ; l'évaluation se fait sur la validation.
 - `VectorAssembler` refuse les null : `same_state` mis à 0 quand l'état du vendeur manque.
 - Graphique de dérive : échelle ×100 erronée sur la probabilité → second axe.
+- Captures 19 : faites par l'agent (application `02-modeles-xgboost-captures`, `logs/capture_xgb.py` : rejoue les 4 configurations XGBoost puis garde la session ouverte 4 min). Dans l'UI, le stage d'entraînement ne s'appelle pas `collect at .../xgboost/spark/core.py` mais **`fit at /opt/workspace/ml/modeling.py:194`** : Spark affiche la ligne du code utilisateur qui a déclenché le job. On le reconnaît à ses **2 tâches** (= `num_workers`) de plusieurs secondes, une par executor.
 
 ### Questions de l'oral (réponses de référence, à reformuler)
 **1. Pourquoi un seuil de 0,57 et pas 0,5 ? Pourquoi le choisir sur la validation ?**
@@ -461,7 +462,9 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `16_eda_retard_mois_distance.png` | Notebook 01 : taux de retard par mois (coupures embargo / validation / test) et selon la distance | 3a | ✅ figure générée par le notebook |
 | `17_courbes_validation.png` | Notebook 02 : courbes precision-recall et F2 selon le seuil, 3 meilleurs modèles (validation) | 3b | ✅ figure générée par le notebook |
 | `18_derive_temporelle.png` | Notebook 03 : retards réels vs proba prédite par mois ; délai promis vs réel | 3b | ✅ figure générée par le notebook |
-| `19_xgboost_stages_ui.png` | UI driver 4040, onglet *Stages* pendant le `fit` XGBoost du notebook 02 : 2 tâches (barrière) sur les 2 executors | 3b | ⏳ à faire par l'étudiant (exécuter le notebook 02 cellule par cellule dans JupyterLab) |
+| `19_xgboost_job_entrainement.png` | UI driver 4040, job 65 : le `fit` XGBoost = 1 stage de **2/2 tâches** | 3b | ✅ rendu WebKit |
+| `19b_xgboost_stage_detail.png` | Stage 135 : 2 tâches de 6-7 s, executor 0 sur `spark-worker-2`, executor 1 sur `spark-worker-1` | 3b | ✅ rendu WebKit |
+| `19c_xgboost_executors.png` | Onglet Executors : driver + 2 executors actifs (202 tâches chacun) | 3b | ✅ rendu WebKit (preuve texte : `docs/preuves/19_xgboost_stages.txt`) |
 
 Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.

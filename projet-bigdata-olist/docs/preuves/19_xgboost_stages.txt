@@ -1,0 +1,10 @@
+# 2026-12-04 12:53:37 — API REST de l'UI du driver (localhost:4040), application app-20261204124951-0019 (02-modeles-xgboost-captures)
+# Stage d'entraînement XGBoost (max_depth=6, n_estimators=400, num_workers=2) :
+stage 135 | fit at /opt/workspace/ml/modeling.py:194 | tâches 2 | durée cumulée 13011 ms
+  tâche 312 executor 0 hôte spark-worker-2 durée 6745 ms SUCCESS
+  tâche 313 executor 1 hôte spark-worker-1 durée 6471 ms SUCCESS
+# Stages d'entraînement des 4 configurations (2 tâches, durée > 1 s) :
+  135 XGBoost max_depth=6, n_estimators=400 | tâches 2/2 | durée cumulée 13011 ms
+  99 XGBoost max_depth=6, n_estimators=200 | tâches 2/2 | durée cumulée 10114 ms
+  63 XGBoost max_depth=4, n_estimators=400 | tâches 2/2 | durée cumulée 11810 ms
+  27 XGBoost max_depth=4, n_estimators=200 | tâches 2/2 | durée cumulée 17635 ms

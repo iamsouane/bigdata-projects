@@ -74,6 +74,12 @@
 
 ![Courbes precision-recall et F2 (validation)](captures/17_courbes_validation.png)
 
+*Entraînement XGBoost réellement distribué : chaque `fit` est un stage Spark de 2 tâches (une par executor), qui échangent leurs histogrammes à chaque arbre ; les données ne passent pas par le driver.*
+
+![Job d'entraînement XGBoost : 1 stage, 2 tâches](captures/19_xgboost_job_entrainement.png)
+![Stage 135 : une tâche sur chaque worker](captures/19b_xgboost_stage_detail.png)
+![Executors actifs pendant la grille XGBoost](captures/19c_xgboost_executors.png)
+
 **Test (juin-août 2018, évalué une seule fois).** Precision 0,048, recall 0,415, F1 0,086, ROC-AUC 0,624, PR-AUC 0,063 (aléatoire : 0,036). La performance chute nettement. L'analyse de dérive l'explique : à l'été 2018, Olist raccourcit ses promesses de livraison (délai promis médian 27 j en juin, 13,5 j en août) et le délai laissé au vendeur (6 → 4 jours), tandis que les livraisons accélèrent (délai réel médian 7 j contre 11 j au train). Le modèle, qui a appris « promesse courte = risque », multiplie les alertes (31 % des commandes) alors que la relation a changé : décalage des covariables et dérive de concept. **Principale limite du projet** : en production, il faudrait réentraîner régulièrement sur une fenêtre glissante et surveiller la dérive.
 
 ![Dérive temporelle](captures/18_derive_temporelle.png)
