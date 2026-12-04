@@ -50,6 +50,9 @@ case "${1:-}" in
 --py-files,s3://$B/application/ml.zip,s3://$B/application/train_and_score.py,\
 --data,s3://$B/processed,--config,s3://$B/application/config_retenue.json,\
 --results,s3://$B/results,--run-id,$RUN_ID]"
+    # Rôle de service avec AmazonEMRServicePolicy_v2 : EMR n'agit que sur les ressources taguées
+    # for-use-with-amazon-emr-managed-policies=true -> sous-réseau et groupes de sécurité tagués
+    # (ceux du devoir précédent, dans .env) + tag sur le cluster.
     # 1 primaire + 2 core m5.xlarge (4 vCPU, 16 Go) ; --auto-terminate : le cluster s'éteint
     # dès que le step est fini (succès ou échec) -> on ne paie que la durée réelle.
     aws emr create-cluster --region "$REGION" \
@@ -59,11 +62,11 @@ case "${1:-}" in
       --instance-groups InstanceGroupType=MASTER,InstanceCount=1,InstanceType=m5.xlarge \
                         InstanceGroupType=CORE,InstanceCount=2,InstanceType=m5.xlarge \
       --service-role "$(env_get EMR_SERVICE_ROLE)" \
-      --ec2-attributes InstanceProfile="$(env_get EMR_INSTANCE_PROFILE)" \
+      --ec2-attributes "InstanceProfile=$(env_get EMR_INSTANCE_PROFILE),SubnetId=$(env_get EMR_SUBNET),EmrManagedMasterSecurityGroup=$(env_get EMR_SG_MASTER),EmrManagedSlaveSecurityGroup=$(env_get EMR_SG_SLAVE)" \
       --log-uri "s3://$B/logs/" \
       --steps "$STEP" \
       --auto-terminate \
-      --tags projet=olist-m2 run_id="$RUN_ID" \
+      --tags projet=olist-m2 run_id="$RUN_ID" for-use-with-amazon-emr-managed-policies=true \
       --query ClusterId --output text
     echo "run_id = $RUN_ID"
     ;;
