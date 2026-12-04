@@ -432,6 +432,41 @@ Sur la validation, au seuil 0,57 : 445 retards détectés, 315 manqués, 2 889 f
 **3. Pourquoi pas d'accuracy ?**
 Avec 96,4 % de commandes à l'heure dans le test, un modèle qui répond toujours « à l'heure » obtient **96,4 % d'accuracy** (17 973 / 18 645) et ne détecte aucun retard (recall 0). Notre modèle a une accuracy plus faible (≈ 68 %, (279 + 12 399) / 18 645) alors qu'il est plus utile. L'accuracy est dominée par la classe majoritaire : elle récompense l'inaction. On regarde donc recall, precision, F1/F2 et PR-AUC de la classe « retard ».
 
+## Étape 4 — Application autonome et EMR (04-12-2026, en cours)
+
+### Relecture face à l'énoncé avant l'étape 4
+Couvert : 3.1, 3.2, 5.1, 5.2, 6, 7.1-7.3, sécurité (aucun secret suivi par git). À faire à l'étape 5 : **README** (livrable 2), partie **B.5** dans le rapport (volume `olist-kafka-data`, réseau `olist-net`, ressources, arrêt/redémarrage), schémas JSON et datasets dans le rapport, noms du binôme. Branche poussée sur GitHub le 04-12-2026 (sauvegarde).
+
+### Décisions (recommandations acceptées par l'étudiant)
+| Décision | Choix | Justification |
+|---|---|---|
+| H1 Cluster | EMR 7.x (Spark 3.5) sur EC2 : **1 primaire + 2 core m5.xlarge**, `--auto-terminate` après le step, arrêt après 1 h d'inactivité | Distribution réelle à montrer ; < 1 $ pour une exécution |
+| H2 Dépendances | **Pas de bootstrap** : la régression logistique n'utilise que pyspark et numpy, présents sur EMR. Le programme relève les versions sur chaque executor | Énoncé : XGBoost « si le modèle sélectionné l'exige » |
+| H3 Données d'entraînement | **Train seul**, seuil 0,57 fixé à l'étape 3b | Les métriques EMR doivent retrouver celles du local (reproductibilité) ; train + validation = piste de production |
+| H4 Dépôt S3 | `processed/` (8,2 Mo) + `raw/` compacté (25 Mo) + `application/` | Chaîne obligatoire complète (Parquet du streaming → S3) malgré la connexion lente |
+
+Compte AWS : compte personnel (carte bancaire). **Écart repéré** : le compte de la CLI n'est pas celui annoncé par l'étudiant → confirmation demandée avant toute commande payante. Aucun numéro de compte n'est écrit dans le dépôt.
+
+### Fichiers
+- `emr/train_and_score.py` : application autonome (versions driver + executors, lecture `processed/`, préparation apprise sur le train, réentraînement, métriques validation et test au seuil fixé, prédictions test et scoring, écritures sous `run_id=<id>`). Le JSON des métriques est écrit **via Spark** (et non `open()`), pour fonctionner sur S3.
+- `emr/config_retenue.json` : modèle, hyperparamètres, seuil (issus de `docs/preuves/17_resultats_modeles.json`).
+- `emr/compact_raw.py` : relit le lac (avec `_spark_metadata`) et réécrit 2 fichiers zstd par dossier, **sans** `_spark_metadata` (chemins `file:/opt/workspace/...` invalides sur S3). 195 737 événements et 1 449 rejets, relus à l'identique ; 58 Mo → 25 Mo.
+- `emr/package.sh [--raw]` : construit `data/s3_staging/` (non versionné), copie exacte du bucket : `raw/`, `processed/`, `application/` (`train_and_score.py`, `ml.zip`, `config_retenue.json`).
+
+### Organisation S3 prévue
+`raw/events/event_type=*/`, `raw/quarantine/` · `processed/{train,validation,test,scoring}/` · `application/` · `results/model/run_id=<id>/` · `results/metrics/run_id=<id>/` · `results/predictions/run_id=<id>/{test,scoring}[_csv]/` · `logs/` (journaux EMR).
+**Séparation test / production simulée** : `processed/test/` (labellisé, sert aux métriques) et `processed/scoring/` (sans label, commandes à scorer) sont deux préfixes distincts ; chaque prédiction porte `ensemble` et `run_id`. Les événements simulés (anomalies) ont été écartés dès le streaming (`source = historical` uniquement, rejets en quarantaine).
+
+### Test local de l'application (cluster Docker, `--run-id test-local`)
+```bash
+./emr/package.sh --raw
+S=data/s3_staging
+docker compose exec -w /opt/workspace jupyter spark-submit --py-files $S/application/ml.zip \
+  $S/application/train_and_score.py --data $S/processed --config $S/application/config_retenue.json \
+  --results data/results_local --run-id test-local
+```
+Résultat : réentraînement en 13 s ; validation ROC-AUC 0,7496 / PR-AUC 0,1509 ; **test ROC-AUC 0,6238 / PR-AUC 0,0625, TP 279, FP 5 574, FN 393, TN 12 399 : identique au notebook 02**. Scoring : 699 alertes sur 2 196 commandes. Executors : `spark-worker-1` et `spark-worker-2` (Python 3.12.16, numpy 2.5.5, pyspark 4.3.0).
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
