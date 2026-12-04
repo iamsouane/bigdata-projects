@@ -1,6 +1,6 @@
 // Rend une page web en PNG avec WebKit, HORS ÉCRAN (aucune capture d'écran, aucun navigateur ouvert).
 // Sert aux preuves des interfaces Spark (8080, 4040) : c'est la vraie page servie à cet instant.
-// Usage : swift scripts/web_png.swift <url> <fichier.png> [largeur=1400] [attente_s=4]
+// Usage : swift scripts/web_png.swift <url ou file:///chemin.html> <fichier.png> [largeur=1400] [attente_s=4]
 import AppKit
 import WebKit
 
@@ -52,5 +52,10 @@ class Loader: NSObject, WKNavigationDelegate {
 
 let app = NSApplication.shared
 let loader = Loader(width: width)
-loader.view.load(URLRequest(url: url))
+if url.isFileURL {
+    // Fichier local (ex. notebook converti en HTML par nbconvert)
+    loader.view.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+} else {
+    loader.view.load(URLRequest(url: url))
+}
 app.run()

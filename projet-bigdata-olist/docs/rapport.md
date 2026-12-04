@@ -21,6 +21,8 @@
 ![Interface du master : 2 workers ALIVE](captures/02_spark_master_ui_workers.png)
 ![Session Jupyter connectée au master](captures/03_jupyter_session_cluster.png)
 ![Driver et executors enregistrés](captures/03b_executors_enregistres.png)
+![Répartition des 8 tâches : 4 par worker](captures/05_taches_par_worker.png)
+![Versions des bibliothèques sur les executors](captures/06b_versions_executors.png)
 ![Executors et tâches (UI du driver)](captures/04_spark_job_executors.png)
 ![XGBoost distribué sur les executors](captures/06_xgboost_sur_executors.png)
 

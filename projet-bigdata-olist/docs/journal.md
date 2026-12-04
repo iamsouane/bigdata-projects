@@ -301,9 +301,9 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `03_jupyter_session_cluster.png` | Notebook 00, cellule 1 : `spark://spark-master:7077`, parallélisme 8 | 1 bis | ✅ capture |
 | `03b_executors_enregistres.png` | Notebook 00, cellule 2 : driver + 2 executors enregistrés | 1 bis | ✅ capture |
 | `04_spark_job_executors.png` | UI du driver /executors : driver + 2 executors, 19 tâches | 1 bis | ✅ capture |
-| `05_taches_par_worker.png` | Notebook 00, cellule « tâches par worker » : 4 + 4 | 1 bis | ❌ à faire |
+| `05_taches_par_worker.png` | Notebook 00, cellule « tâches par worker » : 4 + 4 | 1 bis | ✅ rendu notebook |
 | `06_xgboost_sur_executors.png` | Fin de l'entraînement XGBoost distribué (11,1 s) et prédictions | 1 bis | ✅ capture |
-| `06b_versions_executors.png` | Notebook 00 : tableau des versions renvoyées par les 2 workers | 1 bis | ❌ à faire |
+| `06b_versions_executors.png` | Notebook 00 : tableau des versions renvoyées par les 2 workers | 1 bis | ✅ rendu notebook |
 | `07_docker_stats.png` | Mémoire sous les limites pendant un job | 1 bis | ✅ rendu texte |
 | `08_kafka_healthy.png` | Kafka `healthy`, port 9092 ouvert | 1 bis | ✅ rendu texte |
 | `09_logs_workers.png` | Logs des workers : « Asked to launch executor » | 1 bis | ✅ rendu texte |
@@ -315,5 +315,6 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte |
 
 Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
+Les captures « rendu notebook » sont les cellules du notebook avec leurs sorties ENREGISTRÉES lors de l'exécution (05:13), extraites telles quelles (seules les barres de progression Spark sont résolues comme le fait Jupyter), converties par `jupyter nbconvert --template lab`, puis rendues par `web_png.swift` (fichier local) et recadrées.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.
 Captures Safari recadrées sous la barre d'onglets (pas d'onglets personnels dans le rapport).
