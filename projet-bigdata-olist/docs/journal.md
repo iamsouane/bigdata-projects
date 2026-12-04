@@ -194,7 +194,7 @@ docker compose --profile streaming ps
 - **Pas de `kafka-topics.sh` dans l'image native.** Les topics seront créés avec un client Python (étape 2). Healthcheck Kafka : `nc -z localhost 9092`.
 - **Disque plein (445 Mo libres)** : `docker compose up --build` reconstruit l'image Spark une fois par service qui la partage (3 fois en parallèle), d'où 4,3 Go de cache de build. Erreur `input/output error`, puis VM Docker en lecture seule. Corrigé avec l'accord de l'étudiant : `docker builder prune`, `pip cache purge`, `brew cleanup`, redémarrage de Docker Desktop (~150 s). Aucun volume ni image tierce touchés. Disque libre : 3,8 Go. **À retenir : ne pas relancer `--build` à répétition.**
 - **Erreur de diagnostic** : j'ai cru Docker bloqué après 12 minutes alors qu'il avait démarré en ~150 s. Les commandes `docker info` en boucle ont retardé la vérification.
-- **Point ouvert** : pandas 3.1.1 est signalé « not fully supported » par PySpark. À trancher à l'étape 3 (fixer pandas 2.x ?) car `xgboost.spark` utilise `mapInPandas`.
+- **Point ouvert** : pandas 3.1.1 est signalé « not fully supported » par PySpark. À trancher à l'étape 3 (fixer pandas 2.x ?) car `xgboost.spark` utilise `mapInPandas`. → **Clos à l'étape 3b** : pandas 3.1.1 gardé ; `xgboost.spark` (`mapInPandas`, Arrow) a entraîné les 4 configurations sans erreur sur les executors (captures 19). Sur EMR, Spark 3.5 viendra avec pandas 2.x.
 
 ### Questions de l'oral (réponses de référence, à reformuler)
 **1. Pourquoi monter le dossier du projet au même chemin dans tous les conteneurs Spark ?**
@@ -443,7 +443,7 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 |---|---|---|---|
 | `00_environnement.png` | `uname -m`, versions Docker et Compose | 0 | ✅ rendu texte |
 | `01_compose_ps.png` | 5 conteneurs, Kafka et Spark `healthy` | 1 bis | ✅ rendu texte |
-| `02_spark_master_ui_workers.png` | UI du master : 2 workers ALIVE (2 cœurs, 512 MiB) | 1 bis | ✅ capture (pas d'application en RUNNING visible : à refaire si possible) |
+| `02_spark_master_ui_workers.png` | UI du master : 2 workers ALIVE (2 cœurs, 512 MiB) | 1 bis | ✅ capture (pas d'application en RUNNING visible : couvert par la capture 13, qui montre une application RUNNING sur le master) |
 | `03_jupyter_session_cluster.png` | Notebook 00, cellule 1 : `spark://spark-master:7077`, parallélisme 8 | 1 bis | ✅ capture |
 | `03b_executors_enregistres.png` | Notebook 00, cellule 2 : driver + 2 executors enregistrés | 1 bis | ✅ capture |
 | `04_spark_job_executors.png` | UI du driver /executors : driver + 2 executors, 19 tâches | 1 bis | ✅ capture |
