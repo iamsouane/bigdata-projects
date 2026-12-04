@@ -31,7 +31,27 @@
 ![Kafka](captures/08_kafka_healthy.png)
 ![Logs des workers : lancement des executors](captures/09_logs_workers.png)
 
-## 3. Streaming (étape 2) — à écrire
+## 3. Ingestion Kafka et streaming (étape 2)
+**Événements.** Un simulateur Python rejoue l'historique Olist dans le topic `olist.orders` (4 partitions, une par cœur du cluster), dans l'ordre chronologique, à 500 messages/s. Deux types d'événements : `order_approved` (émis à la validation, avec uniquement les informations connues à cet instant : client, articles, produits, vendeurs, paiements, date estimée) et `order_delivered` (émis à la livraison réelle, sert au label). La clé Kafka est `order_id` : les deux événements d'une commande vont dans la même partition et restent ordonnés. L'anti-fuite est garantie par construction.
+
+**Streaming.** Spark Structured Streaming lit le topic avec `readStream`, parse le JSON avec un schéma explicite, applique des contrôles qualité (JSON invalide, `order_id` manquant, prix négatif, dates manquantes…), dédoublonne sur `event_id` (watermark de 10 min) et écrit en Parquet : `data/lake/events/` (partitionné par type) et `data/lake/quarantine/` (messages rejetés avec leur raison), chacun avec son checkpoint.
+
+**Résultats.** 197 664 messages publiés (dont 1 % d'anomalies injectées, marquées `simulated`) = 195 737 événements valides (0 doublon) + 1 449 rejetés + 478 doublons supprimés. Label : 6,77 % de commandes en retard. Après un arrêt brutal en plein flux, le job a repris depuis son checkpoint sans perte ni doublon. Garanties : au moins une fois entre producteur et Kafka, exactement une fois entre Kafka et le Parquet.
+
+*Interfaces Spark pendant un rejeu de démonstration (pages rendues hors écran par WebKit, `scripts/web_png.swift`) :*
+
+![Application de streaming RUNNING sur les 4 cœurs](captures/13_streaming_ui_running.png)
+![Requêtes events et quarantine actives](captures/13b_structured_streaming_liste.png)
+![Statistiques de la requête events : débit, durée des batchs, watermark, état](captures/13c_structured_streaming_events.png)
+
+*Sorties de terminal (rendues en image) :*
+
+![Topic à 4 partitions](captures/10_topic_4_partitions.png)
+![Producteur : 197 664 messages à 500 msg/s](captures/11_producteur.png)
+![Offsets par partition et messages lus avec leur clé](captures/12_check_topic.png)
+![Reprise après arrêt depuis le checkpoint](captures/14_reprise_checkpoint.png)
+![Bilan du Parquet : 0 doublon, quarantaine, label](captures/15_bilan_parquet.png)
+
 ## 4. Modèle (étape 3) — à écrire
 ## 5. EMR (étape 4) — à écrire
 ## 6. Conclusion — à écrire

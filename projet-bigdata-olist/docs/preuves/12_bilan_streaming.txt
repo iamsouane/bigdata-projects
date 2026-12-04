@@ -1,3 +1,4 @@
+# docker compose exec -w /opt/workspace jupyter python streaming/check_output.py --base /opt/workspace  (04-12-2026 05:49)
 === Événements valides (data/lake/events) ===
 +---------------+----------+-----+
 |     event_type|    source|count|

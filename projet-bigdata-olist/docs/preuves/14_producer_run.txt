@@ -1,3 +1,4 @@
+# python producer/producer.py --anomaly-rate 0.01  (04-12-2026 05:40)
 195737 événements préparés en 54.2 s ; période 2016-09-15 12:16:38 -> 2018-10-17 13:22:46
 Préparation : {'commandes_total': 99441, 'order_approved': 99281, 'order_delivered': 96456, 'ecartees_sans_order_approved_at': 160, 'livrees_sans_date_de_livraison': 8}
   20000 événements envoyés (40 s), temps simulé : 2017-05-25 13:55:42

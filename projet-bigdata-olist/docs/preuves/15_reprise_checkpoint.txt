@@ -1,0 +1,14 @@
+# Reprise après arrêt du streaming (rejeu de démo olist.orders.demo) — 04-12-2026 06:15:01
+--- AVANT ARRÊT (06:15:01)
+derniers batchs validés (commits/) : 11 12 13 
+offsets du batch 14 : {"olist.orders.demo":{"0":3427,"1":3474,"2":3323,"3":3212}}
+--- ARRÊT du job (SIGTERM) à 06:15:01 ; le producteur continue d'écrire dans Kafka
+job arrêté à 06:15:03 ; état du checkpoint : dernier offsets/ = 14, dernier commits/ = 14
+--- RELANCE avec le MÊME checkpoint à 06:15:32
+--- APRÈS REPRISE (06:15:53)
+batchs validés depuis la relance : 15 16 17 (la numérotation continue, elle ne repart pas de 0)
+offsets du batch 15 (1er après reprise) : {"olist.orders.demo":{"0":4464,"1":4430,"2":4321,"3":4201}}
+offsets du batch 17 : {"olist.orders.demo":{"0":4721,"1":4689,"2":4565,"3":4464}}
+--- LECTURE
+Le batch 15 reprend exactement là où le batch 14 s'était arrêté (13 436 messages lus avant l'arrêt)
+et rattrape d'un coup les 3 980 messages publiés pendant la coupure (13 436 -> 17 416), puis le rythme normal reprend.

@@ -284,7 +284,7 @@ Le journal en deux temps du checkpoint : `offsets/N` est écrit **avant** d'exé
 Parce que le modèle prédit à l'instant `order_approved_at`. Si la date de livraison réelle voyageait dans l'événement de validation, on transporterait une information du futur, ce qui est une fuite potentielle : il suffirait d'une erreur de sélection de colonne pour l'utiliser comme feature. Avec deux événements, la séparation est structurelle : les features viennent **uniquement** d'`order_approved`, le label **uniquement** d'`order_delivered`, et on les relie par `order_id`. Commandes à scorer : les `order_approved` sans `order_delivered` (pas encore livrées, donc sans label connu). Attention : ce groupe contient aussi des commandes annulées ou indisponibles, qui ne seront jamais livrées ; la règle exacte sera fixée à l'étape 3.
 
 ### Captures 13 et 14 : rejeu de démonstration isolé
-Topic `olist.orders.demo`, sorties `data/lake_demo/`, checkpoints `checkpoints_demo/` (options `--topic`, `--lake`, `--checkpoints` de `stream_orders.py`). On ne rejoue jamais dans `olist.orders` : un événement renvoyé plus de 10 min après l'original passerait le watermark et créerait de vrais doublons dans `data/lake/`.
+Réalisées le 04-12-2026 à 06:11-06:16 : 40 000 événements à 100 msg/s. Topic `olist.orders.demo`, sorties `data/lake_demo/`, checkpoints `checkpoints_demo/` (options `--topic`, `--lake`, `--checkpoints` de `stream_orders.py`). On ne rejoue jamais dans `olist.orders` : un événement renvoyé plus de 10 min après l'original passerait le watermark et créerait de vrais doublons dans `data/lake/`.
 
 ## Captures à faire
 
@@ -307,12 +307,13 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `07_docker_stats.png` | Mémoire sous les limites pendant un job | 1 bis | ✅ rendu texte |
 | `08_kafka_healthy.png` | Kafka `healthy`, port 9092 ouvert | 1 bis | ✅ rendu texte |
 | `09_logs_workers.png` | Logs des workers : « Asked to launch executor » | 1 bis | ✅ rendu texte |
-| `10_topic_4_partitions.png` | `create_topic.py` : 4 partitions, leader 1 | 2 | ✅ rendu texte possible (`docs/preuves/10`) |
-| `11_producteur.png` | Fin du producteur : 197 664 messages, 500 msg/s, répartition par partition | 2 | ✅ rendu texte possible (`docs/preuves/14`) |
-| `12_check_topic.png` | Offsets par partition + 1 message lu par partition, avec sa clé | 2 | ✅ rendu texte possible (`docs/preuves/13`) |
-| `13_streaming_ui_running.png` | UI master (8080) : `olist-stream-olist.orders.demo` en RUNNING ; UI driver 4040 onglet *Structured Streaming* (débit, durée des batchs) | 2 | ❌ à faire pendant un rejeu |
-| `14_reprise_checkpoint.png` | Dossiers `checkpoints/events/offsets` et `commits` + log de reprise | 2 | ❌ à faire |
-| `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte possible (`docs/preuves/12`) |
+| `10_topic_4_partitions.png` | `create_topic.py` : 4 partitions, leader 1 | 2 | ✅ rendu texte |
+| `11_producteur.png` | Fin du producteur : 197 664 messages, 500 msg/s, répartition par partition | 2 | ✅ rendu texte |
+| `12_check_topic.png` | Offsets par partition + 1 message lu par partition, avec sa clé | 2 | ✅ rendu texte |
+| `13_streaming_ui_running.png` | UI master (8080) : `olist-stream-olist.orders.demo` en RUNNING ; UI driver 4040 onglet *Structured Streaming* (débit, durée des batchs) | 2 | ✅ rendu WebKit (+ `13b` liste des requêtes, `13c` statistiques de `events`) |
+| `14_reprise_checkpoint.png` | Checkpoint avant arrêt, arrêt, relance, batchs 15-17 qui rattrapent la coupure | 2 | ✅ rendu texte (`docs/preuves/15`) |
+| `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte |
 
+Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.
 Captures Safari recadrées sous la barre d'onglets (pas d'onglets personnels dans le rapport).
