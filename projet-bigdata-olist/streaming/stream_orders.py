@@ -78,11 +78,15 @@ def main():
     p.add_argument("--bootstrap", default="kafka:9092")  # adresse interne au réseau Docker
     p.add_argument("--topic", default="olist.orders")
     p.add_argument("--base", default="/opt/workspace")   # dossier projet, monté sur tous les nœuds
+    # Dossiers de sortie, relatifs à --base. Une démo utilise d'autres dossiers (et un autre topic)
+    # pour ne jamais mélanger ses événements avec les données du projet.
+    p.add_argument("--lake", default="data/lake")
+    p.add_argument("--checkpoints", default="checkpoints")
     p.add_argument("--trigger", default="10 seconds")
     p.add_argument("--max-offsets", type=int, default=20000, help="messages max par micro-batch")
     args = p.parse_args()
 
-    spark = SparkSession.builder.appName("olist-stream-orders").getOrCreate()
+    spark = SparkSession.builder.appName(f"olist-stream-{args.topic}").getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
 
     # --- 1. Lecture DIRECTE du topic Kafka (énoncé 5.2.1) ---------------------------------
@@ -160,9 +164,9 @@ def main():
     q_events = (valid.writeStream
                 .queryName("events")
                 .format("parquet")
-                .option("path", f"{args.base}/data/lake/events")
+                .option("path", f"{args.base}/{args.lake}/events")
                 # Le checkpoint mémorise les offsets Kafka traités + l'état du dédoublonnage.
-                .option("checkpointLocation", f"{args.base}/checkpoints/events")
+                .option("checkpointLocation", f"{args.base}/{args.checkpoints}/events")
                 .partitionBy("event_type")      # les deux tables (features / labels) séparées
                 .outputMode("append")           # un fichier n'est jamais réécrit
                 .trigger(processingTime=args.trigger)
@@ -170,8 +174,8 @@ def main():
     q_quar = (rejected.writeStream
               .queryName("quarantine")
               .format("parquet")
-              .option("path", f"{args.base}/data/lake/quarantine")
-              .option("checkpointLocation", f"{args.base}/checkpoints/quarantine")
+              .option("path", f"{args.base}/{args.lake}/quarantine")
+              .option("checkpointLocation", f"{args.base}/{args.checkpoints}/quarantine")
               .outputMode("append")
               .trigger(processingTime=args.trigger)
               .start())

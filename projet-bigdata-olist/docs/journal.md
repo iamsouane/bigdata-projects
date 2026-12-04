@@ -273,6 +273,19 @@ docker compose exec -w /opt/workspace jupyter python streaming/check_output.py -
 - **Lecture du Parquet depuis le Mac impossible** : `_spark_metadata` contient des chemins absolus vus des conteneurs (`file:/opt/workspace/...`). La vérification se fait donc dans le conteneur Jupyter. **À retenir pour l'étape 4** : une fois copié sur S3, ce journal pointe vers des chemins invalides ; il faudra lire les fichiers Parquet sans `_spark_metadata` (copier seulement les `part-*` ou lire `events/event_type=*/`), en sachant qu'on perd alors le filtrage des fichiers de batchs avortés (ici aucun batch avorté côté écriture).
 - Watermark sur `kafka_timestamp` et non sur `event_time` : le rejeu fait défiler ~2 jours d'historique par seconde ; un watermark en temps métier aurait supprimé l'état trop tôt.
 
+### Questions de l'oral (réponses de référence, à reformuler)
+**1. D'où viennent les doublons, et qu'est-ce qui les arrête ?**
+Du producteur : avec `acks=all` et `retries`, si l'accusé de réception du broker se perd, le producteur renvoie un message pourtant déjà écrit (garantie « au moins une fois »). Ils peuvent aussi venir d'une source qui réémet. Deux mécanismes : (a) l'`event_id` **déterministe** (`<order_id>-approved`) donne la même identité au renvoi ; (b) `dropDuplicatesWithinWatermark(event_id)` supprime en streaming les doublons arrivés dans les 10 min (478 supprimés). Au-delà du watermark, un `dropDuplicates(event_id)` en batch à l'étape 3 sert de filet. Côté Spark, le checkpoint + `_spark_metadata` évitent que Spark lui-même crée des doublons lors d'une reprise.
+
+**2. Comment Spark sait-il quel batch refaire ?**
+Le journal en deux temps du checkpoint : `offsets/N` est écrit **avant** d'exécuter le batch N (les plages d'offsets à lire), `commits/N` **après** sa réussite. Au redémarrage, s'il existe `offsets/18` sans `commits/18`, Spark rejoue le batch 18 avec exactement les mêmes plages d'offsets ; sinon il en planifie un nouveau à partir du dernier offset validé. Les fichiers écrits par le batch avorté ne figurent pas dans `_spark_metadata`, donc les lecteurs les ignorent. Sans le dossier `checkpoints/events`, Spark repartirait de `startingOffsets=earliest` : tout le topic serait relu et réécrit (environ 195 000 doublons dans le Parquet), et l'état du dédoublonnage serait perdu.
+
+**3. Pourquoi un événement `order_delivered` séparé ? Quelles commandes sont « à scorer » ?**
+Parce que le modèle prédit à l'instant `order_approved_at`. Si la date de livraison réelle voyageait dans l'événement de validation, on transporterait une information du futur, ce qui est une fuite potentielle : il suffirait d'une erreur de sélection de colonne pour l'utiliser comme feature. Avec deux événements, la séparation est structurelle : les features viennent **uniquement** d'`order_approved`, le label **uniquement** d'`order_delivered`, et on les relie par `order_id`. Commandes à scorer : les `order_approved` sans `order_delivered` (pas encore livrées, donc sans label connu). Attention : ce groupe contient aussi des commandes annulées ou indisponibles, qui ne seront jamais livrées ; la règle exacte sera fixée à l'étape 3.
+
+### Captures 13 et 14 : rejeu de démonstration isolé
+Topic `olist.orders.demo`, sorties `data/lake_demo/`, checkpoints `checkpoints_demo/` (options `--topic`, `--lake`, `--checkpoints` de `stream_orders.py`). On ne rejoue jamais dans `olist.orders` : un événement renvoyé plus de 10 min après l'original passerait le watermark et créerait de vrais doublons dans `data/lake/`.
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
@@ -297,7 +310,7 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `10_topic_4_partitions.png` | `create_topic.py` : 4 partitions, leader 1 | 2 | ✅ rendu texte possible (`docs/preuves/10`) |
 | `11_producteur.png` | Fin du producteur : 197 664 messages, 500 msg/s, répartition par partition | 2 | ✅ rendu texte possible (`docs/preuves/14`) |
 | `12_check_topic.png` | Offsets par partition + 1 message lu par partition, avec sa clé | 2 | ✅ rendu texte possible (`docs/preuves/13`) |
-| `13_streaming_ui_running.png` | UI master (8080) : `olist-stream-orders` en RUNNING ; UI driver 4040 onglet *Structured Streaming* (débit, durée des batchs) | 2 | ❌ à faire pendant un rejeu |
+| `13_streaming_ui_running.png` | UI master (8080) : `olist-stream-olist.orders.demo` en RUNNING ; UI driver 4040 onglet *Structured Streaming* (débit, durée des batchs) | 2 | ❌ à faire pendant un rejeu |
 | `14_reprise_checkpoint.png` | Dossiers `checkpoints/events/offsets` et `commits` + log de reprise | 2 | ❌ à faire |
 | `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte possible (`docs/preuves/12`) |
 
