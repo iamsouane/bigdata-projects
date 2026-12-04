@@ -55,7 +55,7 @@
 ![Bilan du Parquet : 0 doublon, quarantaine, label](captures/15_bilan_parquet.png)
 
 ## 4. Préparation et modèle (étape 3)
-**Table d'apprentissage.** Une ligne par commande, construite à partir des événements Parquet du streaming : features issues des seuls `order_approved` (articles agrégés, vendeur principal = article le plus cher, paiements, délais promis et imposés au vendeur, distance client – vendeur via la géolocalisation), label issu des seuls `order_delivered`. 23 features, toutes connues à l'instant de validation.
+**Table d'apprentissage.** Une ligne par commande, construite à partir des événements Parquet du streaming : features issues des seuls `order_approved` (articles agrégés, vendeur principal = article le plus cher, paiements, délais promis et imposés au vendeur, distance client – vendeur via la géolocalisation), label issu des seuls `order_delivered`. 23 features (22 après le retrait de `purchase_month` à l'étape 3b), toutes connues à l'instant de validation.
 
 **Découpage chronologique avec embargo et purge.** Train : commandes validées de janvier 2017 à février 2018 et livrées avant le 01-04-2018 (56 559, 6,05 % de retards) ; mars 2018 en embargo ; validation : avril-mai 2018 (13 579, 5,60 %) ; test : juin-août 2018 (18 645, 3,60 %) ; scoring : 2 196 commandes sans livraison. Une purge seule aurait retiré surtout des retards (39,6 % des lignes purgées), d'où l'embargo d'un mois.
 

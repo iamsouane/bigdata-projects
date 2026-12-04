@@ -328,7 +328,7 @@ L'étape 0 avait choisi Spark 3.5 / xgboost 2.1.4 pour coller à EMR 7.14 (Spark
 | test | 18 645 | 672 | 3,60 % | 2018-06-01 → 2018-08-29 |
 | scoring | 2 196 | — | — | |
 
-Contrôles : 0 `order_id` commun entre les 4 ensembles ; max livraison du train (2018-03-31) < début validation ; 23 features, aucune postérieure à `order_approved_at` ; le scoring n'a pas de colonne de label.
+Contrôles : 0 `order_id` commun entre les 4 ensembles ; max livraison du train (2018-03-31) < début validation ; 23 features (22 après le retrait de `purchase_month` à l'étape 3b), aucune postérieure à `order_approved_at` ; le scoring n'a pas de colonne de label.
 Valeurs manquantes : `photos_mean` 2,03 %, `distance_km` 1,13 %, poids et volume 0,65 %, colonnes d'articles 0,63 % (commandes sans article), paiement 1 commande → **Imputer (médiane, appris sur le train)** à l'étape 3b.
 Valeurs extrêmes à traiter en 3b : `shipping_limit_days` de −6,4 à 1 051 j, `approval_hours` jusqu'à 741 h, prix jusqu'à 13 440. Distributions très asymétriques : `log1p` + standardisation pour la LR.
 
