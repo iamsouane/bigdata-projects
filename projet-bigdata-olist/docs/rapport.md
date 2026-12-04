@@ -1,6 +1,13 @@
 # Rapport — Plateforme Big Data e-commerce (Olist) : analyse en flux et prédiction des retards
 
-> Brouillon écrit étape par étape en même temps que les captures. Les décisions détaillées et les difficultés sont dans `journal.md`.
+**Binôme : Serigne Ismaila SOUANE, Moussa NIANG** · M2 SI, Université Alioune Diop de Bambey · module Big Data & NoSQL · décembre 2026
+
+> Rapport de synthèse. Les décisions détaillées, les chiffres complets et les difficultés sont dans `docs/journal.md` ; la reproduction pas à pas dans `README.md`.
+
+## 0. Architecture et flux de données
+Chaîne obligatoire respectée : **simulateur Python → topic Kafka partitionné → Spark Structured Streaming sur cluster Docker → Parquet → Amazon S3 → application PySpark autonome sur EMR → modèle, métriques et prédictions dans S3.** Instant de prédiction : la **validation de la commande** (`order_approved_at`) ; deux types d'événements (`order_approved` porte les features, `order_delivered` porte le label) rendent l'anti-fuite structurelle.
+
+![Architecture](captures/00b_architecture.png)
 
 ## 1. Données et cible (étape 0)
 - Dataset Olist : 9 fichiers CSV, 99 441 commandes (2016-09 → 2018-10).
@@ -13,6 +20,17 @@
 **Architecture.** 1 master Spark, 2 workers (2 cœurs, executor de 512 Mo), 1 conteneur Jupyter qui sert de driver, 1 broker Kafka en mode KRaft (sans ZooKeeper), tous sur le réseau Docker `olist-net`. Le dossier du projet est monté au même chemin dans les conteneurs Spark.
 
 **Choix techniques.** Spark 4.3.0 (Scala 2.13, Java 21, Python 3.12), Kafka 4.3.2 natif, xgboost 3.4.1. Contrainte : machine de 8 Go et réseau de 10 à 20 Ko/s, d'où une image construite à partir du pyspark déjà présent sur le disque (aucun téléchargement de Spark).
+
+**Volumes, réseau, ressources, arrêt (partie B.5).** Réseau bridge `olist-net` : les conteneurs se joignent par leur nom (`spark-master`, `kafka`, `jupyter`). Kafka a deux listeners annoncés : `kafka:9092` pour les conteneurs, `localhost:9094` pour le producteur lancé sur le Mac ; ports publiés liés à 127.0.0.1. Volumes : le dossier du projet est monté sur `/opt/workspace` **au même chemin dans tous les conteneurs Spark** (les executors écrivent eux-mêmes le Parquet et les checkpoints) ; volume nommé `olist-kafka-data` pour les journaux de Kafka (les messages survivent à un redémarrage). Ressources (VM Docker de 4,8 Gio) :
+
+| Conteneur | Limite mémoire | Spark |
+|---|---|---|
+| spark-master | 512 Mo | démon 192 Mo |
+| spark-worker-1 / -2 | 1 280 Mo chacun | 2 cœurs, 1 executor de 512 Mo (+ 384 Mo hors heap déclarés) |
+| jupyter (driver) | 1 280 Mo | driver 512 Mo |
+| kafka (natif GraalVM) | 384 Mo | — |
+
+`spark.sql.shuffle.partitions = 8` (2 × 4 cœurs) au lieu de 200. Deux modes : `./scripts/start.sh streaming` (avec Kafka) et `./scripts/start.sh ml` (sans Kafka, pour libérer la mémoire pendant l'entraînement). Arrêt : `./scripts/stop.sh` (conteneurs arrêtés) ou `./scripts/stop.sh down` (conteneurs et réseau supprimés) ; dans les deux cas le volume Kafka, les données et les checkpoints sont conservés, et un `start.sh` relance tout dans le même état.
 
 **Résultat.** 5 conteneurs `healthy` ; un job de test réparti 4 + 4 tâches sur les deux workers et lisant les 99 441 commandes.
 
@@ -36,6 +54,20 @@
 ## 3. Ingestion Kafka et streaming (étape 2)
 **Événements.** Un simulateur Python rejoue l'historique Olist dans le topic `olist.orders` (4 partitions, une par cœur du cluster), dans l'ordre chronologique, à 500 messages/s. Deux types d'événements : `order_approved` (émis à la validation, avec uniquement les informations connues à cet instant : client, articles, produits, vendeurs, paiements, date estimée) et `order_delivered` (émis à la livraison réelle, sert au label). La clé Kafka est `order_id` : les deux événements d'une commande vont dans la même partition et restent ordonnés. L'anti-fuite est garantie par construction.
 
+**Schéma JSON d'un événement** (clé métier `order_id`, identifiant d'événement déterministe `event_id`) :
+```json
+{"event_id": "<order_id>-approved", "event_type": "order_approved", "event_time": "2017-03-25 18:15:08",
+ "order_id": "...", "source": "historical", "schema_version": 1,
+ "order": {"customer_id", "customer_unique_id", "customer_zip_code_prefix", "customer_city", "customer_state",
+           "order_purchase_timestamp", "order_approved_at", "order_estimated_delivery_date",
+           "items": [{"order_item_id", "product_id", "seller_id", "shipping_limit_date", "price", "freight_value",
+                      "product_category_name", "product_weight_g", "product_length_cm", "product_height_cm",
+                      "product_width_cm", "product_photos_qty", "seller_zip_code_prefix", "seller_city", "seller_state"}],
+           "payments": [{"payment_sequential", "payment_type", "payment_installments", "payment_value"}]},
+ "delivery": null}
+```
+`order_delivered` : même enveloppe, `order: null`, `delivery: {order_delivered_customer_date, order_estimated_delivery_date}`. Exclus de `order_approved` (anti-fuite) : statut final, dates transporteur et de livraison, avis. **Topic** : 4 partitions (une par cœur du cluster, donc 4 tâches par micro-batch) ; clé `order_id` (répartition équilibrée, environ 49 400 messages par partition, et les deux événements d'une commande restent ordonnés dans la même partition ; `customer_state` aurait surchargé une partition, SP ≈ 42 %). **Producteur** paramétrable : vitesse (`--rate`), source (`--data-dir`), nombre d'événements (`--max-events`), anomalies (`--anomaly-rate`, marquées `source = simulated` et par un en-tête Kafka). **Contrôles** : `check_topic.py` lit les offsets de fin de chaque partition et un message par partition avec sa clé.
+
 **Streaming.** Spark Structured Streaming lit le topic avec `readStream`, parse le JSON avec un schéma explicite, applique des contrôles qualité (JSON invalide, `order_id` manquant, prix négatif, dates manquantes…), dédoublonne sur `event_id` (watermark de 10 min) et écrit en Parquet : `data/lake/events/` (partitionné par type) et `data/lake/quarantine/` (messages rejetés avec leur raison), chacun avec son checkpoint.
 
 **Résultats.** 197 664 messages publiés (dont 1 % d'anomalies injectées, marquées `simulated`) = 195 737 événements valides (0 doublon) + 1 449 rejetés + 478 doublons supprimés. Label : 6,77 % de commandes en retard. Après un arrêt brutal en plein flux, le job a repris depuis son checkpoint sans perte ni doublon. Garanties : au moins une fois entre producteur et Kafka, exactement une fois entre Kafka et le Parquet.
@@ -56,6 +88,23 @@
 
 ## 4. Préparation et modèle (étape 3)
 **Table d'apprentissage.** Une ligne par commande, construite à partir des événements Parquet du streaming : features issues des seuls `order_approved` (articles agrégés, vendeur principal = article le plus cher, paiements, délais promis et imposés au vendeur, distance client – vendeur via la géolocalisation), label issu des seuls `order_delivered`. 23 features (22 après le retrait de `purchase_month` à l'étape 3b), toutes connues à l'instant de validation.
+
+**Schéma des datasets préparés** (`processed/{train,validation,test,scoring}`, Parquet, 1 ligne par commande) :
+
+| Colonnes | Type | Contenu |
+|---|---|---|
+| `order_id`, `approved_ts` | string, timestamp | identifiant et instant de prédiction (non utilisés comme features) |
+| `est_delivery_days`, `approval_hours`, `shipping_limit_days` | double | délai promis au client, délai de validation, délai laissé au vendeur |
+| `n_items`, `n_sellers`, `n_products`, `n_payments` | long | taille de la commande |
+| `price_total`, `freight_total`, `freight_ratio`, `weight_total_g`, `volume_total_cm3`, `photos_mean` | double | agrégats des articles |
+| `payment_installments_max` | int | échéances maximales |
+| `distance_km` | double | distance client – vendeur principal (géolocalisation, haversine) |
+| `approved_dow`, `approved_hour` | int | jour et heure de validation |
+| `customer_state`, `seller_state`, `category_grp`, `payment_type_main` | string | catégories (`category_grp` : top 15 du train, sinon `autre`) |
+| `same_state` | int | client et vendeur principal dans le même État |
+| `is_delayed`, `label_delivered_ts` | int, timestamp | label et date de livraison (absents du scoring ; la date sert à la purge, jamais de feature) |
+
+Règles d'agrégation : vendeur principal = vendeur de l'article le plus cher ; moyen de paiement principal = celui du plus gros montant ; jointure gauche avec la géolocalisation (moyenne par préfixe de code postal, jointure *broadcast*). `shipping_limit_date` est gardée car fixée à la validation de la commande. Le détail des valeurs manquantes et des distributions est dans le notebook 01.
 
 **Découpage chronologique avec embargo et purge.** Train : commandes validées de janvier 2017 à février 2018 et livrées avant le 01-04-2018 (56 559, 6,05 % de retards) ; mars 2018 en embargo ; validation : avril-mai 2018 (13 579, 5,60 %) ; test : juin-août 2018 (18 645, 3,60 %) ; scoring : 2 196 commandes sans livraison. Une purge seule aurait retiré surtout des retards (39,6 % des lignes purgées), d'où l'embargo d'un mois.
 
@@ -98,4 +147,15 @@
 ![Cluster et step EMR](captures/20_emr_cluster_step.png)
 ![Sortie du driver sur EMR](captures/21_emr_step_stdout.png)
 ![Objets produits dans S3](captures/22_emr_objets_s3.png)
-## 6. Conclusion — à écrire
+## 6. Conclusion, limites et perspectives
+**Ce qui fonctionne.** La chaîne complète est opérationnelle et reproductible : 197 664 événements publiés dans un topic Kafka de 4 partitions, consommés par Spark Structured Streaming avec un schéma explicite, des contrôles de qualité, une quarantaine et un dédoublonnage ; reprise après arrêt démontrée (exactement une fois entre Kafka et le Parquet) ; table d'apprentissage sans fuite, découpage chronologique avec embargo et purge ; trois familles de modèles entraînées sur le cluster, dont XGBoost réellement distribué (2 tâches barrière sur les 2 executors) ; application autonome réentraînée sur EMR, avec des métriques identiques au local et des résultats tracés par `run_id`.
+
+**Résultat ML.** La régression logistique est retenue (PR-AUC 0,151 sur la validation, 2,7 fois le niveau aléatoire ; recall 59 % au seuil choisi pour F2). Le signal disponible à la validation de la commande est modeste : les retards dépendent surtout de ce qui se passe après (transporteur, météo, pics d'activité).
+
+**Limites.**
+- **Dérive temporelle** : au test (été 2018), Olist raccourcit ses promesses de livraison et accélère ses livraisons ; ROC-AUC 0,624 contre 0,750 en validation. Le seuil choisi au printemps produit trop d'alertes en été.
+- **Peu de précision** : environ 6,5 alertes pour un vrai retard en validation (20 au test) ; acceptable seulement si l'action déclenchée est peu coûteuse.
+- **Simulation** : le flux est un rejeu accéléré de l'historique (2 ans en 6 min 30), avec un broker unique et un cluster local sous-dimensionné (8 Go) ; la réplication Kafka et la tolérance aux pannes d'un broker ne sont pas démontrées.
+- **Versions** : Spark 4.3 en local et 3.5 sur EMR, imposées par la connexion (10 à 20 Ko/s) ; compatibilité vérifiée par l'exécution, mais deux environnements à maintenir.
+
+**Perspectives.** Réentraînement régulier sur une fenêtre glissante (en incluant la validation, purgée), suivi de la dérive (distribution des features, taux d'alertes, calibration) ; features d'historique calculées à l'instant de prédiction (taux de retard passé par vendeur et par route) ; calibration des probabilités ; scoring en continu dans le streaming (chargement du `PipelineModel` dans `foreachBatch`) ; Kafka à 3 brokers avec réplication.

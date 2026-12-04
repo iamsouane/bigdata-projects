@@ -535,6 +535,35 @@ D.1 dépôt S3 (préparées, scoring, application) ✅ · D.2 cluster, rôles IA
 - ~~Supprimer le bucket du compte « crédits »~~ **fait le 04-12 à 17:21** (18 objets, 32,9 Mo ; preuve `docs/preuves/24_bucket_credits_avant_suppression.txt`). Le budget `olist-emr-5usd` de ce compte est gratuit et peut rester.
 - Après le rendu : retirer `AdministratorAccess` de `olist-emr` (ou supprimer l'utilisateur et sa clé), retirer la politique `Olist-S3-Access` du rôle `EMREC2Role-TP`, vider le bucket Olist si on ne le garde pas.
 
+## Étape 5 — Documentation et préparation de l'oral (04-12-2026)
+
+### Décisions (choisies par l'étudiant)
+| Décision | Choix | Justification |
+|---|---|---|
+| I1 Format du rapport | **Markdown (`docs/rapport.md`) + PDF généré** (`docs/rapport.pdf`, 20 pages A4) | Une seule source ; PDF pour le dépôt |
+| I2 Schéma d'architecture | **Mermaid** dans le README (affiché par GitHub) + **PNG** (`docs/captures/00b_architecture.png`) pour le rapport et le PDF | Lisible partout |
+| I3 Démonstration | **Hybride** : chaîne Kafka → Streaming → Parquet en direct (topic neuf `olist.orders.oral`), EMR par les captures | Fiable, gratuite |
+| Binôme | Serigne Ismaila SOUANE, Moussa NIANG | |
+
+### Fichiers
+- `README.md` : prérequis, versions, données, cluster (ressources, réseau, volumes, arrêt / redémarrage), ingestion, notebooks, application et EMR, organisation S3, arrêt et nettoyage, sécurité.
+- `docs/rapport.md` complété : en-tête du binôme, § 0 architecture, partie **B.5** (volumes, réseau, ressources, arrêt), **schéma JSON** de l'événement, justification du topic, **schéma des datasets** préparés, § 6 conclusion, limites et perspectives.
+- `docs/oral.md` : déroulé minuté et répartition de la parole, scénario de démo (avec plan de secours), chiffres clés, toutes les questions / réponses de référence (étapes 0 à 4), questions pièges.
+- `.env.example` : variables AWS (noms seulement).
+- Outils PDF sans téléchargement : `scripts/md_html.py` (Markdown → HTML avec `mistune`, dans le conteneur) et `scripts/html_pdf.swift` (HTML → PDF paginé A4 avec WebKit).
+```bash
+docker compose exec -w /opt/workspace jupyter python scripts/md_html.py docs/rapport.md docs/rapport.html
+swift scripts/html_pdf.swift docs/rapport.html docs/rapport.pdf
+```
+
+### Vérifications
+- Tous les fichiers et images cités dans `README.md`, `rapport.md` et `oral.md` existent (contrôle automatique).
+- **Démo de l'oral exécutée** : topic `olist.orders.oral` créé (4 partitions), streaming lancé, 2 000 événements à 100 msg/s (+ 12 anomalies) → 2 012 messages (492 / 530 / 495 / 495 par partition), 56 fichiers Parquet dans `data/lake_oral/events/event_type=*/`, quarantaine alimentée. Ce topic et ces dossiers ont servi au test : pour l'oral, en prendre de nouveaux (ou supprimer `data/lake_oral/`, `checkpoints_oral/` et changer de nom de topic).
+- Livrables § 10 : 1 dépôt ✅ · 2 README ✅ · 3 notebooks 01-03 ✅ · 4 rapport + PDF ✅ · 5 preuves ✅ · 6 fiche d'oral ✅.
+
+### À faire après le rendu
+Retirer la politique `Olist-S3-Access` de `EMREC2Role-TP` ; désactiver et supprimer la clé de `olist-emr` (ou supprimer l'utilisateur) ; vider et supprimer le bucket Olist si on ne le garde pas ; le budget `olist-emr-5usd` du compte « crédits » peut rester (gratuit).
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
@@ -544,6 +573,7 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 
 | Fichier | Quoi montrer | Étape | État |
 |---|---|---|---|
+| `00b_architecture.png` | Schéma d'architecture et de flux (local Docker → S3 → EMR) | 5 | ✅ généré (matplotlib) |
 | `00_environnement.png` | `uname -m`, versions Docker et Compose | 0 | ✅ rendu texte |
 | `01_compose_ps.png` | 5 conteneurs, Kafka et Spark `healthy` | 1 bis | ✅ rendu texte |
 | `02_spark_master_ui_workers.png` | UI du master : 2 workers ALIVE (2 cœurs, 512 MiB) | 1 bis | ✅ capture (pas d'application en RUNNING visible : couvert par la capture 13, qui montre une application RUNNING sur le master) |

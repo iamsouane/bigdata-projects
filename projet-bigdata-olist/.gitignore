@@ -45,3 +45,4 @@ __pycache__/
 *.log
 docker/jars/
 logs/
+docs/rapport.html
