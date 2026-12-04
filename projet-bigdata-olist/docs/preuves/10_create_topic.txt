@@ -1,0 +1,6 @@
+Topic « olist.orders » déjà présent : rien à faire.
+olist.orders : 4 partitions
+  partition 0 -> leader broker 1, répliques [1], ISR [1]
+  partition 1 -> leader broker 1, répliques [1], ISR [1]
+  partition 2 -> leader broker 1, répliques [1], ISR [1]
+  partition 3 -> leader broker 1, répliques [1], ISR [1]

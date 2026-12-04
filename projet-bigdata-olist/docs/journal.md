@@ -206,6 +206,73 @@ Le RDD avait 8 partitions, donc 8 tâches (1 tâche = 1 partition). Le cluster a
 **3. Pourquoi deux listeners Kafka (`kafka:9092` et `localhost:9094`) ?**
 Un client se connecte à l'adresse d'amorçage, puis le broker lui répond avec son adresse *annoncée* (`advertised.listeners`) et le client se reconnecte dessus. Dans le réseau Docker, `kafka` se résout ; depuis le Mac, non : il faut `localhost:9094`, le port publié. Une seule adresse annoncée ne peut pas servir les deux. Le listener `CONTROLLER` (9093) sert au quorum KRaft.
 
+## Étape 2 — Simulateur → Kafka partitionné → Structured Streaming → Parquet (04-12-2026)
+
+### Décisions (choisies par l'étudiant)
+| Décision | Choix | Justification |
+|---|---|---|
+| D1 Partitions | **4** | 1 partition par cœur du cluster (2 workers × 2 cœurs) : 4 tâches Spark en parallèle par micro-batch |
+| D2 Clé Kafka | **`order_id`** | Répartition équilibrée (~49 400 messages par partition) ; les 2 événements d'une commande vont dans la même partition, donc restent dans l'ordre. `customer_state` aurait surchargé une partition (SP ≈ 42 %) |
+| D3 Cadence | **Rejeu chronologique** (tri sur `event_time`) à débit fixe, **500 msg/s** | Proche d'un vrai flux ; 2 ans d'historique en 6 min 35 s |
+| D4 Événements | **2 types** dans le même topic : `order_approved` (à `order_approved_at`) et `order_delivered` (à `order_delivered_customer_date`) | Anti-fuite **par construction** : l'événement de validation ne contient rien de postérieur. Les commandes « à scorer » = `approved` sans `delivered` |
+| D5 Client Kafka | **`kafka-python` 3.0.13** (pur Python, ~250 Ko) | `confluent-kafka` (librdkafka) trop lourd à télécharger ; 500 msg/s largement tenus |
+
+Proposé par défaut et accepté : anomalies injectées (`--anomaly-rate`), marquées par l'en-tête Kafka `anomaly` et `source = "simulated"`.
+
+### Schéma JSON d'un événement (clé métier : `order_id` ; identifiant d'événement : `event_id`)
+```json
+{"event_id": "<order_id>-approved", "event_type": "order_approved", "event_time": "2017-03-25 18:15:08",
+ "order_id": "...", "source": "historical", "schema_version": 1,
+ "order": {"customer_id", "customer_unique_id", "customer_zip_code_prefix", "customer_city", "customer_state",
+           "order_purchase_timestamp", "order_approved_at", "order_estimated_delivery_date",
+           "items": [{"order_item_id", "product_id", "seller_id", "shipping_limit_date", "price", "freight_value",
+                      "product_category_name", "product_weight_g", "product_length_cm", "product_height_cm",
+                      "product_width_cm", "product_photos_qty", "seller_zip_code_prefix", "seller_city", "seller_state"}],
+           "payments": [{"payment_sequential", "payment_type", "payment_installments", "payment_value"}]},
+ "delivery": null}
+```
+`order_delivered` : même enveloppe, `order: null`, `delivery: {order_delivered_customer_date, order_estimated_delivery_date}`.
+- `event_id` **déterministe** (`<order_id>-approved` / `-delivered`) : un renvoi produit le même identifiant, donc il est dédoublonnable.
+- Exclus de `order_approved` (anti-fuite) : `order_status` (statut final), `order_delivered_carrier_date`, `order_delivered_customer_date`, avis.
+- `order_estimated_delivery_date` est gardée : elle est affichée au client dès l'achat. `shipping_limit_date` (date limite de remise au transporteur, fixée à la validation) est transportée ; son usage comme feature sera tranché à l'étape 3.
+- Les articles restent en tableau (détail par article et vendeur) : l'agrégation « 1 ligne par commande » se fait à l'étape 3.
+
+### Règles de filtrage du producteur (quantifiées)
+99 441 commandes → 160 écartées sans `order_approved_at` (pas d'instant de prédiction) → **99 281 `order_approved`**.
+Événements `order_delivered` : commandes `delivered` avec les deux dates → **96 456** (8 `delivered` sans date de livraison, 14 `delivered` sans `order_approved_at` écartées). 629 `order_approved` n'ont aucun article (commandes annulées / indisponibles).
+
+### Application de streaming (`streaming/stream_orders.py`)
+`readStream` Kafka (`kafka:9092`, `startingOffsets=earliest`, `maxOffsetsPerTrigger=20000`, en-têtes inclus) → `from_json` avec schéma explicite → contrôles qualité (`json_invalide`, `order_id_manquant`, `event_type_inconnu`, `event_time_invalide`, `contenu_order_manquant`, `prix_negatif`, `dates_livraison_manquantes`) → valides : watermark 10 min sur `kafka_timestamp` + `dropDuplicatesWithinWatermark(event_id)` + `is_delayed` + `n_items` → Parquet `data/lake/events/` partitionné par `event_type` ; rejetés : `data/lake/quarantine/` avec le message brut et la raison. Déclencheur 10 s. Deux checkpoints : `checkpoints/events/`, `checkpoints/quarantine/`.
+
+### Commandes de lancement
+```bash
+./scripts/start.sh streaming
+python producer/create_topic.py                                   # topic olist.orders, 4 partitions
+docker compose exec jupyter spark-submit /opt/workspace/streaming/stream_orders.py   # streaming (laisser tourner)
+python producer/producer.py --anomaly-rate 0.01                    # autre terminal : rejeu (~6,5 min)
+python producer/check_topic.py                                     # offsets et 1 message par partition
+docker compose exec -w /opt/workspace jupyter python streaming/check_output.py --base /opt/workspace
+```
+(`python` = celui du venv `~/Developer/.venvs/bigdata`.) Repartir de zéro : supprimer `data/lake/` et `checkpoints/` ET le topic.
+
+### Résultats (run du 04-12-2026)
+- Producteur : 197 664 messages en 395 s (500 msg/s) = 195 737 réels + 1 927 anomalies (426 JSON tronqués, 490 sans `order_id`, 533 prix négatifs, 478 doublons). Par partition : 49 329 / 49 159 / 49 500 / 49 676.
+- **Reprise après arrêt** : job tué (SIGTERM) après le micro-batch 17 (offsets 20 571 / 20 432 / 20 380 / 20 559, soit 81 942 messages), pendant que le producteur continuait. Relancé avec le même checkpoint : reprise au batch 18, fin au batch 40 = offsets de fin du topic.
+- **Bilan** : 197 664 = **195 737 valides** (99 281 approved + 96 456 delivered, 0 doublon : 195 737 `event_id` distincts) + **1 449 en quarantaine** + **478 doublons supprimés**. Tous les messages simulés sont écartés : aucun `source = simulated` dans les valides.
+- Label : `is_delayed = 1` pour **6 534 (6,77 %)**, `0` pour 89 922 (93,23 %) → classes déséquilibrées (à traiter à l'étape 3).
+- Preuves : `docs/preuves/10_create_topic.txt`, `11_checkpoint_offsets_avant_arret.txt`, `12_bilan_streaming.txt`, `13_check_topic.txt`, `14_producer_run.txt`.
+
+### Garanties de traitement obtenues
+- Producteur → Kafka : **au moins une fois** (`acks=all`, `retries=5`) ; un renvoi peut créer un doublon.
+- Kafka → Parquet : **exactement une fois** sur la sortie. Le checkpoint enregistre les offsets d'un micro-batch AVANT de l'exécuter (`offsets/`), puis le valide (`commits/`) ; le sink fichier n'expose un fichier qu'une fois inscrit dans `_spark_metadata`. Un batch interrompu est rejoué avec les mêmes offsets, et ses fichiers orphelins sont ignorés par les lecteurs.
+- De bout en bout : **effectivement une fois** pour les doublons arrivant à moins de 10 min (watermark) de l'original ; au-delà, l'`event_id` déterministe permet un dédoublonnage en batch à l'étape 3.
+
+### Difficultés et solutions
+- `describe_topics` de kafka-python 3 renvoie `partition_index`, `leader_id`, `name` (et pas `partition`, `topic`) : script corrigé.
+- Application `demo-captures` (séance précédente) gardait les 4 cœurs : en standalone, la 1re application prend tout, la suivante reste `WAITING`. Arrêtée avec l'accord de l'étudiant.
+- **Lecture du Parquet depuis le Mac impossible** : `_spark_metadata` contient des chemins absolus vus des conteneurs (`file:/opt/workspace/...`). La vérification se fait donc dans le conteneur Jupyter. **À retenir pour l'étape 4** : une fois copié sur S3, ce journal pointe vers des chemins invalides ; il faudra lire les fichiers Parquet sans `_spark_metadata` (copier seulement les `part-*` ou lire `events/event_type=*/`), en sachant qu'on perd alors le filtrage des fichiers de batchs avortés (ici aucun batch avorté côté écriture).
+- Watermark sur `kafka_timestamp` et non sur `event_time` : le rejeu fait défiler ~2 jours d'historique par seconde ; un watermark en temps métier aurait supprimé l'état trop tôt.
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
@@ -227,6 +294,12 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `07_docker_stats.png` | Mémoire sous les limites pendant un job | 1 bis | ✅ rendu texte |
 | `08_kafka_healthy.png` | Kafka `healthy`, port 9092 ouvert | 1 bis | ✅ rendu texte |
 | `09_logs_workers.png` | Logs des workers : « Asked to launch executor » | 1 bis | ✅ rendu texte |
+| `10_topic_4_partitions.png` | `create_topic.py` : 4 partitions, leader 1 | 2 | ✅ rendu texte possible (`docs/preuves/10`) |
+| `11_producteur.png` | Fin du producteur : 197 664 messages, 500 msg/s, répartition par partition | 2 | ✅ rendu texte possible (`docs/preuves/14`) |
+| `12_check_topic.png` | Offsets par partition + 1 message lu par partition, avec sa clé | 2 | ✅ rendu texte possible (`docs/preuves/13`) |
+| `13_streaming_ui_running.png` | UI master (8080) : `olist-stream-orders` en RUNNING ; UI driver 4040 onglet *Structured Streaming* (débit, durée des batchs) | 2 | ❌ à faire pendant un rejeu |
+| `14_reprise_checkpoint.png` | Dossiers `checkpoints/events/offsets` et `commits` + log de reprise | 2 | ❌ à faire |
+| `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte possible (`docs/preuves/12`) |
 
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.
 Captures Safari recadrées sous la barre d'onglets (pas d'onglets personnels dans le rapport).

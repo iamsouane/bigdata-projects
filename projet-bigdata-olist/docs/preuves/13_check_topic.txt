@@ -1,0 +1,11 @@
+Topic olist.orders : 4 partitions
+  partition 0 : offsets 0 -> 49329 (49329 messages)
+  partition 1 : offsets 0 -> 49159 (49159 messages)
+  partition 2 : offsets 0 -> 49500 (49500 messages)
+  partition 3 : offsets 0 -> 49676 (49676 messages)
+  total : 197664 messages
+
+partition 0 offset 0 clé=65d1e226dfaeb8cdc42f665422522d14 en-têtes=[] {'event_type': 'order_approved', 'event_time': '2016-10-04 10:18:57', 'source': 'historical'}
+partition 1 offset 0 clé=1ff217aa612f6cd7c4255c9bfe931c8b en-têtes=[] {'event_type': 'order_approved', 'event_time': '2016-10-04 09:43:32', 'source': 'historical'}
+partition 2 offset 0 clé=46046adea0e222a29259bad3d922fee8 en-têtes=[] {'event_type': 'order_approved', 'event_time': '2016-10-04 11:06:07', 'source': 'historical'}
+partition 3 offset 0 clé=bfbd0f9bdef84302105ad712db648a6c en-têtes=[] {'event_type': 'order_approved', 'event_time': '2016-09-15 12:16:38', 'source': 'historical'}

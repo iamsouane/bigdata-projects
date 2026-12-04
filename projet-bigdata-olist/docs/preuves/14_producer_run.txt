@@ -1,0 +1,16 @@
+195737 événements préparés en 54.2 s ; période 2016-09-15 12:16:38 -> 2018-10-17 13:22:46
+Préparation : {'commandes_total': 99441, 'order_approved': 99281, 'order_delivered': 96456, 'ecartees_sans_order_approved_at': 160, 'livrees_sans_date_de_livraison': 8}
+  20000 événements envoyés (40 s), temps simulé : 2017-05-25 13:55:42
+  40000 événements envoyés (81 s), temps simulé : 2017-08-17 14:25:29
+  60000 événements envoyés (121 s), temps simulé : 2017-10-26 20:47:58
+  80000 événements envoyés (162 s), temps simulé : 2017-12-13 23:20:21
+  100000 événements envoyés (202 s), temps simulé : 2018-01-31 17:30:34
+  120000 événements envoyés (242 s), temps simulé : 2018-03-16 18:26:41
+  140000 événements envoyés (283 s), temps simulé : 2018-04-26 21:54:36
+  160000 événements envoyés (323 s), temps simulé : 2018-06-11 17:12:06
+  180000 événements envoyés (364 s), temps simulé : 2018-07-30 21:35:18
+
+Terminé : 197664 messages en 395.3 s (500 msg/s)
+Événements réels par type : {'order_approved': 99281, 'order_delivered': 96456}
+Anomalies injectées       : {'malformed_json': 426, 'missing_order_id': 490, 'duplicate': 478, 'negative_price': 533}
+Messages par partition    : {0: 49329, 1: 49159, 2: 49500, 3: 49676}

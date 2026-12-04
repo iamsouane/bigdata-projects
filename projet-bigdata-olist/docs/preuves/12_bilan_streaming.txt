@@ -1,0 +1,38 @@
+=== Événements valides (data/lake/events) ===
++---------------+----------+-----+
+|     event_type|    source|count|
++---------------+----------+-----+
+| order_approved|historical|99281|
+|order_delivered|historical|96456|
++---------------+----------+-----+
+
+lignes = 195737, event_id distincts = 195737 -> AUCUN doublon
+Lignes par partition Kafka d'origine :
++---------------+-----+
+|kafka_partition|count|
++---------------+-----+
+|              0|48858|
+|              1|48681|
+|              2|49007|
+|              3|49191|
++---------------+-----+
+=== Label is_delayed (événements order_delivered) ===
++----------+-----+-----------+
+|is_delayed|count|pourcentage|
++----------+-----+-----------+
+|         0|89922|      93.23|
+|         1| 6534|       6.77|
++----------+-----+-----------+
+=== Quarantaine (data/lake/quarantine) ===
++-----------------+----------------+-----+
+| rejection_reason|injected_anomaly|count|
++-----------------+----------------+-----+
+|    json_invalide|  malformed_json|  426|
+|order_id_manquant|missing_order_id|  490|
+|order_id_manquant|  negative_price|  277|
+|     prix_negatif|  negative_price|  256|
++-----------------+----------------+-----+
+
+
+=== Bilan Kafka -> Parquet (offsets de fin : docs/preuves/13_check_topic.txt) ===
+197664 messages Kafka = 195737 valides + 1449 quarantaine + 478 doublons supprimés (dropDuplicatesWithinWatermark)
