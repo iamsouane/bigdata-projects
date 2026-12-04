@@ -1,0 +1,95 @@
+{
+  "genere_le": "2026-12-04T06:54:29",
+  "decoupage": {
+    "debut": "2017-01-01",
+    "debut_validation": "2018-04-01",
+    "fin_train": "2018-03-01",
+    "debut_test": "2018-06-01",
+    "fin": "2018-09-01",
+    "embargo": "[fin_train, debut_validation) : dans aucun ensemble",
+    "purge_train": "label_delivered_ts < debut_validation"
+  },
+  "top_categories_train": [
+    "cama_mesa_banho",
+    "esporte_lazer",
+    "beleza_saude",
+    "informatica_acessorios",
+    "moveis_decoracao",
+    "utilidades_domesticas",
+    "brinquedos",
+    "relogios_presentes",
+    "telefonia",
+    "cool_stuff",
+    "ferramentas_jardim",
+    "perfumaria",
+    "automotivo",
+    "bebes",
+    "eletronicos"
+  ],
+  "features_numeriques": [
+    "est_delivery_days",
+    "approval_hours",
+    "shipping_limit_days",
+    "n_items",
+    "n_sellers",
+    "n_products",
+    "price_total",
+    "freight_total",
+    "freight_ratio",
+    "weight_total_g",
+    "volume_total_cm3",
+    "photos_mean",
+    "payment_installments_max",
+    "n_payments",
+    "distance_km",
+    "purchase_month",
+    "approved_dow",
+    "approved_hour"
+  ],
+  "features_categorielles": [
+    "customer_state",
+    "seller_state",
+    "category_grp",
+    "payment_type_main"
+  ],
+  "features_binaires": [
+    "same_state"
+  ],
+  "label": "is_delayed",
+  "filtrage": {
+    "commandes_validees": 99281,
+    "labellisees": 96456,
+    "hors_periode_ecartees": 267,
+    "embargo_mars_2018_ecartees": 7083,
+    "train_avant_purge": 56882,
+    "purgees_livrees_apres_coupure": 323,
+    "sans_label": 2825,
+    "sans_label_sans_article_ecartees": 629
+  },
+  "ensembles": {
+    "train": {
+      "lignes": 56559,
+      "retards": 3424,
+      "taux_retard_pct": 6.05,
+      "premiere_validation": "2017-01-05 12:10:17",
+      "derniere_validation": "2018-02-28 23:35:49"
+    },
+    "validation": {
+      "lignes": 13579,
+      "retards": 760,
+      "taux_retard_pct": 5.6,
+      "premiere_validation": "2018-04-01 00:11:16",
+      "derniere_validation": "2018-05-31 23:55:13"
+    },
+    "test": {
+      "lignes": 18645,
+      "retards": 672,
+      "taux_retard_pct": 3.6,
+      "premiere_validation": "2018-06-01 00:10:44",
+      "derniere_validation": "2018-08-29 15:10:26"
+    },
+    "scoring": {
+      "lignes": 2196
+    }
+  }
+}

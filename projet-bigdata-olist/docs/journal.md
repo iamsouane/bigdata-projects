@@ -286,6 +286,76 @@ Parce que le modèle prédit à l'instant `order_approved_at`. Si la date de liv
 ### Captures 13 et 14 : rejeu de démonstration isolé
 Réalisées le 04-12-2026 à 06:11-06:16 : 40 000 événements à 100 msg/s. Topic `olist.orders.demo`, sorties `data/lake_demo/`, checkpoints `checkpoints_demo/` (options `--topic`, `--lake`, `--checkpoints` de `stream_orders.py`). On ne rejoue jamais dans `olist.orders` : un événement renvoyé plus de 10 min après l'original passerait le watermark et créerait de vrais doublons dans `data/lake/`.
 
+## Étape 3a — Table « 1 ligne par commande », analyse exploratoire, découpage chronologique (04-12-2026)
+
+### Décisions (choisies par l'étudiant)
+| Décision | Choix | Justification |
+|---|---|---|
+| D1 Découpage (sur `order_approved_at`) | **C2 : embargo + purge**. Train : validée du 01-01-2017 au 28-02-2018 **et** livrée avant le 01-04-2018 ; mars 2018 dans aucun ensemble ; validation : avril-mai 2018 ; test : juin-août 2018 | Au 01-04-2018, une commande encore en transit n'a pas de label connu : la purge l'écarte du train. La purge seule (C1) retirait 3 778 commandes dont **39,6 %** en retard (les retards arrivent plus tard, donc dépassent la coupure) : biais de sélection (taux du train 7,97 % → 5,99 %). Avec un mois d'embargo, la purge ne retire plus que 323 lignes. Prix à payer : mars 2018 (7 083 commandes, mois de pic à 19 %) n'est utilisé nulle part |
+| D2 Features | **B** : features de l'événement `order_approved` + **distance client – vendeur** (table de référence géolocalisation) | La distance est discriminante (taux de retard 4,6 % sous 250 km, ~13 % vers 2 250 km). Table statique, connue à la validation, donc pas de fuite. L'historique vendeur (C) a été écarté : risque de fuite et délai |
+| D3 Scoring | **B** : `order_approved` sans `order_delivered`, **avec au moins un article** | L'absence d'article est connue dès la validation (contenu de l'événement) : critère légitime. 629 écartées |
+| D4 Code | **B** : module `ml/features.py` importé par le notebook et (étape 4) l'application EMR | Une seule source de vérité pour la préparation |
+| `shipping_limit_date` | **Incluse** (`shipping_limit_days` = limite − validation) | Fixée par la plateforme à la validation de la commande : disponible à l'instant de prédiction |
+| 2016 | **Exclue** (267 commandes) | Période presque vide et atypique |
+| Top catégories | 15 plus fréquentes **du train**, les autres → `autre` | Calculées sur le train seul : sinon la validation et le test influenceraient la préparation (fuite) |
+
+### Compatibilité avec EMR (rappel de l'étape 0)
+L'étape 0 avait choisi Spark 3.5 / xgboost 2.1.4 pour coller à EMR 7.14 (Spark 3.5.8). L'étape 1 bis a dû passer en local à Spark 4.3 / Python 3.12 / xgboost 3.4.1 (réseau). Règle adoptée : **le code ML n'utilise que des API présentes dans Spark 3.5 et Python 3.9-3.11** (`max_by` existe depuis Spark 3.3), et à l'étape 3b uniquement des paramètres de `SparkXGBClassifier` communs à xgboost 2.1 et 3.x. EMR réentraîne le modèle avec ses propres versions, donc aucun modèle n'est transféré entre versions.
+
+### Règles de jointure et d'agrégation (1 ligne par commande)
+- Articles : `explode(items)` puis `groupBy(order_id)` : nombre d'articles, vendeurs et produits distincts, sommes (prix, fret, poids, volume L×H×l), moyenne des photos, `shipping_limit_date` maximale.
+- Vendeur principal = vendeur de l'article le plus cher (`max_by(…, price)`) : fournit `seller_state` et la position pour la distance.
+- Paiements : nombre, échéances max, moyen de paiement du plus gros montant (`max_by(…, payment_value)`).
+- Géolocalisation : préfixe lu en **chaîne** (sinon « 01037 » perd son zéro), points hors Brésil écartés, moyenne lat/lng par préfixe (19 010 préfixes), jointure **broadcast** côté client puis côté vendeur, distance haversine.
+- Label : jointure interne avec `order_delivered` (`is_delayed` déjà calculé par le streaming) ; `label_delivered_ts` gardé pour la purge et les contrôles, **jamais comme feature** (liste fermée `NUM_FEATURES` / `CAT_FEATURES` / `BIN_FEATURES`).
+- Doublons : `dropDuplicates(event_id)` en batch (0 retiré) ; `source = historical` uniquement.
+
+### Résultats (run du 04-12-2026, `docs/preuves/16_metadata_preparation.json`)
+| Règle | Lignes |
+|---|---:|
+| Commandes validées (1 ligne par commande, 99 281 `order_id` distincts) | 99 281 |
+| Labellisées | 96 456 |
+| – hors période (2016) | 267 |
+| – embargo mars 2018 | 7 083 |
+| – purgées (livrées après le 01-04-2018 ; 97,5 % en retard) | 323 |
+| Sans label | 2 825 |
+| – sans article (scoring) | 629 |
+
+| Ensemble | Lignes | Retards | Taux | Validations |
+|---|---:|---:|---:|---|
+| train | 56 559 | 3 424 | 6,05 % | 2017-01-05 → 2018-02-28 |
+| validation | 13 579 | 760 | 5,60 % | 2018-04-01 → 2018-05-31 |
+| test | 18 645 | 672 | 3,60 % | 2018-06-01 → 2018-08-29 |
+| scoring | 2 196 | — | — | |
+
+Contrôles : 0 `order_id` commun entre les 4 ensembles ; max livraison du train (2018-03-31) < début validation ; 23 features, aucune postérieure à `order_approved_at` ; le scoring n'a pas de colonne de label.
+Valeurs manquantes : `photos_mean` 2,03 %, `distance_km` 1,13 %, poids et volume 0,65 %, colonnes d'articles 0,63 % (commandes sans article), paiement 1 commande → **Imputer (médiane, appris sur le train)** à l'étape 3b.
+Valeurs extrêmes à traiter en 3b : `shipping_limit_days` de −6,4 à 1 051 j, `approval_hours` jusqu'à 741 h, prix jusqu'à 13 440. Distributions très asymétriques : `log1p` + standardisation pour la LR.
+
+### Fichiers et commandes
+- `ml/features.py` (préparation), `notebooks/01_preparation.ipynb` (exécuté en entier, sorties enregistrées), sorties `data/processed/{train,validation,test,scoring}/` (Parquet, non versionnées) + `data/processed/metadata.json`.
+```bash
+./scripts/start.sh ml
+docker compose exec -w /opt/workspace/notebooks jupyter jupyter nbconvert --to notebook --execute --inplace 01_preparation.ipynb   # ~2 min
+cat data/processed/metadata.json
+```
+
+### Difficultés et solutions
+- **Purge plus forte que prévu** (3 778 lignes, 39,6 % de retards) : biais de sélection découvert en mesurant le taux de retard des lignes purgées → embargo d'un mois (option C2).
+- Graphique mensuel écrasé par 2016-09 (1 commande, 100 % de retard) : restreint à la période étudiée.
+- `metadata.json` est écrit avec `open()` côté driver : valable en local (volume partagé), **à adapter pour S3 à l'étape 4**.
+- Non-stationnarité : taux de retard de 1,2 % (juin 2018) à 19,2 % (mars 2018) ; le test, calme (3,6 %), aura une PR-AUC mécaniquement plus basse.
+
+### Questions de l'oral (réponses de référence, à reformuler)
+**1. Pourquoi le top 15 des catégories est-il calculé sur le train seulement ?**
+Tout ce que la préparation « apprend » (liste de catégories, médianes d'imputation, moyennes de standardisation) est un paramètre du modèle. Le calculer sur toutes les données ferait entrer des informations de la validation et du test dans l'entraînement : une catégorie devenue fréquente seulement en été 2018 serait gardée parce qu'on a « vu » le futur. En production, au moment de l'entraînement, on ne connaît que le passé. Même règle pour l'`Imputer` et le `StandardScaler` en 3b : `fit` sur le train, `transform` partout.
+
+**2. Que change `F.broadcast` sur la jointure avec la géolocalisation ?**
+Une jointure normale (sort-merge) redistribue (*shuffle*) les deux tables par clé sur le réseau. Avec `broadcast`, la petite table (19 010 préfixes, quelques centaines de Ko) est copiée entière sur chaque executor, et la grande table est jointe sur place, sans shuffle. Adapté quand une table tient en mémoire (seuil automatique par défaut : 10 Mo, `spark.sql.autoBroadcastJoinThreshold`). Sur une table trop grosse, cela saturerait la mémoire des executors (512 Mo ici).
+
+**3. Le test a 3,6 % de retards contre 6 % au train : effet sur la PR-AUC et la ROC-AUC ?**
+La PR-AUC d'un classifieur aléatoire vaut le taux de positifs : 0,036 sur le test contre 0,056 en validation. La precision dépend directement de la proportion de positifs (moins de retards → plus de faux positifs pour un même seuil), donc la PR-AUC du test sera mécaniquement plus basse, même si le modèle est aussi bon. La ROC-AUC compare des taux calculés **à l'intérieur** de chaque classe (TPR, FPR) : elle est insensible à la proportion de positifs, mais elle paraît optimiste quand les négatifs dominent. C'est pourquoi on compare les modèles sur un même ensemble (validation) et on commente le test à part.
+
 ## Captures à faire
 
 Ranger les images dans `docs/captures/` avec `./scripts/ranger_capture.sh <nom>` (déplace la dernière capture du Bureau et la renomme) ; elles sont référencées dans `docs/rapport.md`.
@@ -313,6 +383,7 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `13_streaming_ui_running.png` | UI master (8080) : `olist-stream-olist.orders.demo` en RUNNING ; UI driver 4040 onglet *Structured Streaming* (débit, durée des batchs) | 2 | ✅ rendu WebKit (+ `13b` liste des requêtes, `13c` statistiques de `events`) |
 | `14_reprise_checkpoint.png` | Checkpoint avant arrêt, arrêt, relance, batchs 15-17 qui rattrapent la coupure | 2 | ✅ rendu texte (`docs/preuves/15`) |
 | `15_bilan_parquet.png` | `check_output.py` : 0 doublon, quarantaine par raison, label 6,77 % | 2 | ✅ rendu texte |
+| `16_eda_retard_mois_distance.png` | Notebook 01 : taux de retard par mois (coupures embargo / validation / test) et selon la distance | 3a | ✅ figure générée par le notebook |
 
 Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.
