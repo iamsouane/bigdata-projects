@@ -1,22 +1,14 @@
 # Image Jupyter = image Spark + JupyterLab (choix D1-b).
 # Le notebook est le DRIVER : comme il part de la même image que les workers,
 # il a la même version de Python et de PySpark. Pas d'erreur PYTHON_VERSION_MISMATCH.
-FROM olist-spark:3.5.10
+FROM olist-spark:4.3.0
 
 USER root
 # JupyterLab et matplotlib ne sont utiles que côté driver (visualisations) : on ne les installe pas sur les workers.
-RUN pip3 install --no-cache-dir jupyterlab==4.2.5 matplotlib==3.9.2
-
-# Jupyter a besoin d'un HOME accessible en écriture (runtime, configuration).
-ENV HOME=/home/spark
-RUN mkdir -p /home/spark && chown spark:spark /home/spark
+RUN pip install --no-cache-dir jupyterlab matplotlib
 USER spark
 
 EXPOSE 8888 4040
 # Le jeton est lu dans la variable JUPYTER_TOKEN (fichier .env non versionné) ; voir docker-compose.yml.
-# Derrière le proxy de Codespaces (https://<nom>-8888.app.github.dev), l'origine de la page diffère
-# de localhost : on autorise explicitement ce domaine pour les websockets des noyaux.
 CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", \
-     "--ServerApp.root_dir=/opt/workspace", \
-     "--ServerApp.trust_xheaders=True", \
-     "--ServerApp.allow_origin_pat=https://.*\\.app\\.github\\.dev"]
+     "--ServerApp.root_dir=/opt/workspace"]

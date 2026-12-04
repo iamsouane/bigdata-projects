@@ -43,3 +43,5 @@ __pycache__/
 .idea/
 .vscode/
 *.log
+docker/jars/
+logs/

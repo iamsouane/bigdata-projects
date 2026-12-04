@@ -82,7 +82,9 @@ Ces données viennent d'autres projets (sante-uadb, detection-tumeurs). Liste de
 - Conservés : **tous les volumes** (dont `sante-uadb_donnees-postgres`), tout `detection-tumeurs-cerebrales-irm`, les images tierces (grafana, prometheus, postgres, nginx).
 - Disque libre : 9,1 Go → **11 Go**.
 
-## Étape 1 — Cluster Docker (écrite ; vérifications à faire dans Codespaces)
+## Étape 1 — Cluster Docker pour Codespaces (ABANDONNÉE le 04-12-2026, remplacée par l'étape 1 bis)
+
+> Le code n'a jamais été testé dans Codespaces (branche jamais poussée). Le cluster tourne maintenant en local : voir l'étape 1 bis plus bas. Cette section est gardée pour l'historique (budget mémoire 16 Go, Spark 3.5.10).
 
 ### Choix validés
 | | Choix | Raison |
@@ -156,17 +158,66 @@ bash scripts/get_data.sh          # dataset (lancé automatiquement à la créat
 - Le `CLUSTER_ID` KRaft doit être un UUID encodé en base64 (22 caractères) ; une chaîne quelconque est refusée.
 - `pyspark` n'est pas installé par pip : il est déjà dans l'image. Une seconde copie risquerait d'avoir une version différente de la JVM.
 
+## Étape 1 bis — Cluster Docker léger en local sur le Mac (04-12-2026)
+
+### Pourquoi on change encore
+Codespaces n'a jamais été utilisé et l'échéance est le 07-12. On refait tourner le cluster sur le Mac, mais le réseau (10 à 20 Ko/s) interdit de télécharger ~1,5 Go d'images Spark. Idée : **réutiliser ce qui est déjà sur le disque**. Le venv `~/Developer/.venvs/bigdata` contient pyspark 4.3.0, qui embarque tous les jars de Spark.
+
+### Décisions (option A choisie par l'étudiant, option B en secours)
+| Décision | Choix | Justification |
+|---|---|---|
+| Cluster | **A** : Docker léger (master + 2 workers + Jupyter). **B** (secours) : Spark `local[4]` depuis le venv + Kafka seul dans Docker | A respecte l'énoncé (cluster Docker). B coûte presque rien en réseau |
+| Image | `python:3.12-slim` + `openjdk-21-jre-headless` (apt) + pyspark/py4j **copiés** depuis le venv (`additional_contexts` de Compose) | Aucun téléchargement de Spark. Image 2,76 Go (3,75 Go avant `COPY --chown`) |
+| Spark | **4.3.0 / Scala 2.13 / Java 21 / Python 3.12** (au lieu de 3.5.10) | C'est la version du venv. À revérifier pour EMR à l'étape 4 : le code PySpark reste compatible |
+| Connecteur Kafka | 4 jars dans `docker/jars/` via `scripts/get_jars.sh` (SHA-1 vérifiés) : `spark-sql-kafka-0-10_2.13:4.3.0`, `spark-token-provider-kafka-0-10_2.13:4.3.0`, `kafka-clients:3.9.2`, `commons-pool2:2.13.1` | Servent à l'image ET au Spark du Mac (plan B). Les autres dépendances sont déjà dans pyspark/jars |
+| Kafka | `apache/kafka-native:4.3.2` (GraalVM, sans JVM) + mini-image `Dockerfile.kafka` | ~3 fois moins de RAM : limite 384 Mo au lieu de 1,25 Go |
+| Mémoire | master 512 Mo ; worker 1280 Mo chacun (executor 512 Mo, 2 cœurs) ; jupyter 1280 Mo (driver 512 Mo) ; kafka 384 Mo | Somme 4,7 Gio pour une VM Docker de 4,8 Gio (mode streaming) |
+
+### Versions exactes (figées dans `docker/requirements-spark.txt`)
+Spark 4.3.0, py4j 0.10.9.9, Java 21.0.13, Python 3.12.16, numpy 2.5.5, pandas 3.1.1, pyarrow 26.0.1, scipy 1.18.1, scikit-learn 1.9.1, cloudpickle 3.1.3, xgboost 3.4.1, Kafka 4.3.2.
+
+### Vérification réalisée
+Job lancé depuis le conteneur Jupyter : master `spark://spark-master:7077`, parallélisme 8, **tâches par worker : spark-worker-1 = 4, spark-worker-2 = 4**, lecture de `olist_orders_dataset.csv` = **99 441 lignes**. `docker stats` : kafka 346/384 Mo, master 214/512, workers ~200-230/1280, jupyter 238/1280.
+
+### Commandes de lancement
+```bash
+./scripts/start.sh streaming          # master + 2 workers + jupyter + kafka (1er lancement : ajouter --build)
+./scripts/start.sh ml                 # sans Kafka
+./scripts/stop.sh                     # arrêt ; « down » supprime les conteneurs, jamais -v
+docker compose --profile streaming ps
+```
+`start.sh` crée `.env` (jeton Jupyter, `PYSPARK_SITE`) et lance `get_jars.sh` si les jars manquent.
+
+### Difficultés et solutions
+- **Healthcheck du master** : testait `127.0.0.1:7077`, mais le master écoute sur l'adresse de `spark-master` (option `--host`). Corrigé : test sur `spark-master:7077`.
+- **Kafka natif : `AccessDeniedException` sur `/var/lib/kafka/data`.** L'image tourne en `appuser` (uid 1000) et ce dossier n'existait pas : Docker le crée à root au montage du volume. Solution : `docker/Dockerfile.kafka` crée le dossier avec le bon propriétaire (un volume vide reprend les droits du dossier de l'image).
+- **Pas de `kafka-topics.sh` dans l'image native.** Les topics seront créés avec un client Python (étape 2). Healthcheck Kafka : `nc -z localhost 9092`.
+- **Disque plein (445 Mo libres)** : `docker compose up --build` reconstruit l'image Spark une fois par service qui la partage (3 fois en parallèle), d'où 4,3 Go de cache de build. Erreur `input/output error`, puis VM Docker en lecture seule. Corrigé avec l'accord de l'étudiant : `docker builder prune`, `pip cache purge`, `brew cleanup`, redémarrage de Docker Desktop (~150 s). Aucun volume ni image tierce touchés. Disque libre : 3,8 Go. **À retenir : ne pas relancer `--build` à répétition.**
+- **Erreur de diagnostic** : j'ai cru Docker bloqué après 12 minutes alors qu'il avait démarré en ~150 s. Les commandes `docker info` en boucle ont retardé la vérification.
+- **Point ouvert** : pandas 3.1.1 est signalé « not fully supported » par PySpark. À trancher à l'étape 3 (fixer pandas 2.x ?) car `xgboost.spark` utilise `mapInPandas`.
+
+### Questions de l'oral (réponses de référence, à reformuler)
+**1. Pourquoi monter le dossier du projet au même chemin dans tous les conteneurs Spark ?**
+Les executors écrivent eux-mêmes leurs fichiers (Parquet, checkpoints) et lisent les CSV avec le chemin que leur donne le driver. Sans dossier partagé au même chemin, chaque worker garderait sa part de la sortie dans son propre conteneur et le driver ne verrait pas les fichiers. En production, ce rôle est tenu par un stockage partagé (HDFS, S3).
+
+**2. Que signifie « 4 tâches sur chaque worker » ? Comment Spark décide-t-il du parallélisme ?**
+Le RDD avait 8 partitions, donc 8 tâches (1 tâche = 1 partition). Le cluster a 2 executors × 2 cœurs = 4 emplacements, donc 4 tâches simultanées : 2 vagues de 4. Le planificateur donne chaque tâche au premier emplacement libre ; ici le résultat est 4 par worker. Le « 8 » du parallélisme vient de `spark.default.parallelism` (réglé dans `spark-defaults.conf`), pas du nombre de cœurs.
+
+**3. Pourquoi deux listeners Kafka (`kafka:9092` et `localhost:9094`) ?**
+Un client se connecte à l'adresse d'amorçage, puis le broker lui répond avec son adresse *annoncée* (`advertised.listeners`) et le client se reconnecte dessus. Dans le réseau Docker, `kafka` se résout ; depuis le Mac, non : il faut `localhost:9094`, le port publié. Une seule adresse annoncée ne peut pas servir les deux. Le listener `CONTROLLER` (9093) sert au quorum KRaft.
+
 ## Captures à faire
+
+Ranger les images dans `docs/captures/` ; elles sont référencées dans `docs/rapport.md`.
 
 | Fichier | Quoi montrer | Étape |
 |---|---|---|
-| `docs/captures/00_environnement.png` | Terminal : `uname -m`, `docker version`, `docker compose version` | 0 |
-| `docs/captures/01_compose_ps.png` | `./scripts/start.sh ml` puis `docker compose ps` : 4 conteneurs `healthy` / `running` | 1 |
-| `docs/captures/02_spark_master_ui_workers.png` | http://localhost:8080 : 2 workers ALIVE (2 cœurs, 512 Mo) et l'application « 00-verification-cluster » en RUNNING | 1 |
-| `docs/captures/03_jupyter_session_cluster.png` | Notebook 00, sortie de la 1re cellule : `spark://spark-master:7077` et parallélisme 4 | 1 |
-| `docs/captures/04_spark_job_executors.png` | http://localhost:4040/executors : driver + 2 executors (spark-worker-1/2) avec leurs tâches terminées | 1 |
-| `docs/captures/05_taches_par_worker.png` | Sortie de la cellule « Tâches par worker » et page Stages (8 tâches) | 1 |
-| `docs/captures/06_xgboost_sur_executors.png` | Tableau des versions renvoyé par les 2 executors, puis le test XGBoost distribué | 1 |
-| `docs/captures/07_logs_worker.png` | `docker compose logs spark-worker-1 \| grep -i executor` : lancement de l'executor | 1 |
-| `docs/captures/08_docker_stats.png` | `docker stats --no-stream` pendant le test XGBoost : mémoire sous les limites | 1 |
-| `docs/captures/09_kafka_up.png` | `./scripts/start.sh streaming` puis `kafka-topics.sh --list` qui répond | 1 |
+| `00_environnement.png` | Terminal : `uname -m`, `docker version`, `docker compose version` | 0 |
+| `01_compose_ps.png` | `docker compose --profile streaming ps` : 5 conteneurs `healthy` | 1 bis |
+| `02_spark_master_ui_workers.png` | http://localhost:8080 : 2 workers ALIVE (2 cœurs, 512 Mo) et l'application en RUNNING | 1 bis |
+| `03_jupyter_session_cluster.png` | Notebook 00, 1re cellule : `spark://spark-master:7077` et parallélisme | 1 bis |
+| `04_spark_job_executors.png` | http://localhost:4040/executors : driver + 2 executors avec leurs tâches | 1 bis |
+| `05_taches_par_worker.png` | Cellule « Tâches par worker » (4 + 4) et page Stages | 1 bis |
+| `06_xgboost_sur_executors.png` | Notebook 00 : versions renvoyées par les 2 executors, puis test XGBoost distribué (**cellules pas encore exécutées**) | 1 bis |
+| `07_docker_stats.png` | `docker stats --no-stream` : mémoire sous les limites | 1 bis |
+| `08_kafka_healthy.png` | `docker compose --profile streaming ps kafka` : `healthy` | 1 bis |

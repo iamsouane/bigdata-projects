@@ -4,19 +4,23 @@
 #   - ml        : master + 2 workers + jupyter          (Kafka arrêté)
 #   - streaming : + kafka (profil Compose « streaming »)
 #
-# Cible d'exécution : GitHub Codespaces, machine 4 cœurs / 16 Go (x86_64), Docker-in-Docker.
-# Somme des limites : 11 Gio en mode ml et 12,25 Gio en mode streaming, soit environ 3,75 Gio laissés
-# au système, au serveur VS Code et à dockerd. Détail du calcul dans docs/journal.md.
-# Ports liés à 127.0.0.1 : seul le transfert de ports de Codespaces (privé, authentifié GitHub) y donne accès.
+# Cible d'exécution : le Mac (M1, 8 Go), VM Docker Desktop de ~4,8 Gio (étape 1 bis).
+# Somme des limites : 4,25 Gio en mode ml et 4,63 Gio en mode streaming. Détail dans docs/journal.md.
+# Les limites peuvent être relevées par .env (WORKER_MEM_LIMIT, EXECUTOR_MEM...) sur une machine plus grosse.
+# Ports liés à 127.0.0.1 : rien n'est exposé sur le réseau local.
 
 name: olist
 
 # Paramètres communs aux conteneurs Spark (ancre YAML réutilisée plus bas)
 x-spark-common: &spark-common
-  image: olist-spark:3.5.10
+  image: olist-spark:4.3.0
   build:
     context: .
     dockerfile: docker/Dockerfile.spark
+    # Second contexte de build : le site-packages du venv du Mac, d'où l'on copie pyspark et py4j
+    # (Spark complet, ~490 Mo) sans aucun téléchargement. Chemin défini dans .env (scripts/start.sh).
+    additional_contexts:
+      pyspark: ${PYSPARK_SITE:?définir PYSPARK_SITE dans .env (scripts/start.sh le fait)}
   networks: [olist-net]
   volumes:
     # Choix D4 : le dossier projet est monté AU MÊME CHEMIN dans tous les conteneurs Spark.
@@ -25,8 +29,8 @@ x-spark-common: &spark-common
     - ./:/opt/workspace
   environment:
     # Mémoire de la JVM du démon (Master ou Worker), PAS celle des executors.
-    SPARK_DAEMON_MEMORY: 256m
-    # Les liens de l'interface Spark pointent vers localhost (ports transférés par Codespaces)
+    SPARK_DAEMON_MEMORY: 192m
+    # Les liens de l'interface Spark pointent vers localhost (ports publiés sur le Mac)
     SPARK_PUBLIC_DNS: localhost
   restart: unless-stopped
 
@@ -42,7 +46,8 @@ services:
       - "127.0.0.1:8080:8080"   # interface web du master
     mem_limit: 512m
     healthcheck:
-      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/7077"]
+      # Le master n'écoute que sur l'adresse de « spark-master » (--host), pas sur 127.0.0.1
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/spark-master/7077"]
       interval: 10s
       timeout: 3s
       retries: 12
@@ -50,16 +55,16 @@ services:
   spark-worker-1:
     <<: *spark-common
     hostname: spark-worker-1
-    # Le worker propose 2 cœurs et 2 Go de heap d'executor au master (choix D2-a).
+    # Le worker propose 2 cœurs et la mémoire d'un executor (512 Mo de heap par défaut) au master (choix D2-a).
     command: >
       /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker
-      --host spark-worker-1 --webui-port 8081 --cores 2 --memory 2g
+      --host spark-worker-1 --webui-port 8081 --cores 2 --memory ${EXECUTOR_MEM:-512m}
       spark://spark-master:7077
     ports:
       - "127.0.0.1:8081:8081"
-    # Limite cgroup du conteneur : elle couvre le démon (~0,35 Go), la JVM de l'executor
-    # (2 Go de heap + ~0,5 Go hors heap) et les 2 processus Python (~0,7 Go), soit environ 3,55 Go.
-    mem_limit: ${WORKER_MEM_LIMIT:-4g}
+    # Limite cgroup du conteneur : elle couvre le démon (~0,3 Go), la JVM de l'executor
+    # (512 Mo de heap + ~0,35 Go hors heap) et les 2 processus Python (~0,4 Go), soit environ 1,25 Go.
+    mem_limit: ${WORKER_MEM_LIMIT:-1280m}
     depends_on:
       spark-master: { condition: service_healthy }
     healthcheck:
@@ -73,11 +78,11 @@ services:
     hostname: spark-worker-2
     command: >
       /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker
-      --host spark-worker-2 --webui-port 8082 --cores 2 --memory 2g
+      --host spark-worker-2 --webui-port 8082 --cores 2 --memory ${EXECUTOR_MEM:-512m}
       spark://spark-master:7077
     ports:
       - "127.0.0.1:8082:8082"
-    mem_limit: ${WORKER_MEM_LIMIT:-4g}
+    mem_limit: ${WORKER_MEM_LIMIT:-1280m}
     depends_on:
       spark-master: { condition: service_healthy }
     healthcheck:
@@ -87,10 +92,12 @@ services:
       retries: 12
 
   jupyter:
-    image: olist-jupyter:3.5.10
+    image: olist-jupyter:4.3.0
     build:
       context: .
       dockerfile: docker/Dockerfile.jupyter
+      additional_contexts:
+        pyspark: ${PYSPARK_SITE}
     # Le nom d'hôte « jupyter » devient spark.driver.host : les executors s'y reconnectent.
     hostname: jupyter
     networks: [olist-net]
@@ -99,17 +106,25 @@ services:
     environment:
       # Jeton lu dans .env (non versionné, généré par scripts/start.sh)
       JUPYTER_TOKEN: ${JUPYTER_TOKEN:?définir JUPYTER_TOKEN dans .env (scripts/start.sh le fait)}
+      # Heap du driver (le notebook) : petite, car les gros calculs se font sur les executors
+      SPARK_DRIVER_MEMORY: ${DRIVER_MEM:-512m}
     ports:
       - "127.0.0.1:8888:8888"   # JupyterLab
       - "127.0.0.1:4040:4040"   # interface du driver Spark (jobs, stages, executors)
-    # Driver (1 Go de heap, ~1,4 Go au total) + noyau Python (toPandas pour les graphiques) + serveur Jupyter
-    mem_limit: 2560m
+    # Driver (512 Mo de heap, ~0,85 Go au total) + noyau Python (toPandas pour les graphiques) + serveur Jupyter
+    mem_limit: ${JUPYTER_MEM_LIMIT:-1280m}
     depends_on:
       spark-master: { condition: service_healthy }
     restart: unless-stopped
 
   kafka:
-    image: apache/kafka:4.3.2
+    # Image « native » (compilée par GraalVM, sans JVM) : ~4 fois plus petite et ~3 fois moins de RAM
+    # que apache/kafka. Même broker, mêmes variables KAFKA_*. Pas de scripts kafka-*.sh dedans :
+    # l'administration (création des topics) passe par un client Python (étape 2).
+    image: olist-kafka:4.3.2
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.kafka
     profiles: ["streaming"]          # lancé seulement en mode streaming (étape 2)
     hostname: kafka
     networks: [olist-net]
@@ -121,7 +136,7 @@ services:
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       # Identifiant de cluster fixe : le volume de données reste valide d'un redémarrage à l'autre
       CLUSTER_ID: cREiglvkRlqtfDng1SQoJg
-      # --- Deux listeners : interne (conteneurs) et externe (terminal du Codespace) ---
+      # --- Deux listeners : interne (conteneurs) et externe (terminal du Mac) ---
       KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
@@ -134,15 +149,14 @@ services:
       # Les topics se créent explicitement (partitions choisies à l'étape 2), jamais par erreur de frappe
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
       KAFKA_LOG_DIRS: /var/lib/kafka/data
-      # Heap JVM modeste : 1 broker et 1 topic, quelques milliers de messages
-      KAFKA_HEAP_OPTS: -Xms512m -Xmx768m
     ports:
-      - "127.0.0.1:9094:9094"   # producteur lancé depuis le terminal du Codespace
+      - "127.0.0.1:9094:9094"   # producteur lancé depuis le terminal du Mac
     volumes:
       - kafka-data:/var/lib/kafka/data   # les messages survivent à un redémarrage
-    mem_limit: 1280m
+    mem_limit: 384m
     healthcheck:
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      # Pas de scripts Kafka dans l'image native : on teste simplement que le port 9092 accepte une connexion
+      test: ["CMD-SHELL", "nc -z localhost 9092 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 10

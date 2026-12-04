@@ -16,9 +16,19 @@ if [[ ! -f .env ]] || ! grep -q '^JUPYTER_TOKEN=' .env; then
   echo "Jeton Jupyter généré dans .env"
 fi
 
+# Chemin du site-packages du venv du Mac : on y prend pyspark (Spark complet) au build de l'image.
+# Modifiable dans .env si le venv est ailleurs.
+if ! grep -q '^PYSPARK_SITE=' .env; then
+  echo "PYSPARK_SITE=$HOME/Developer/.venvs/bigdata/lib/python3.12/site-packages" >> .env
+fi
+SITE=$(grep '^PYSPARK_SITE=' .env | cut -d= -f2-)
+[[ -d "$SITE/pyspark" ]] || { echo "pyspark introuvable dans $SITE (corriger PYSPARK_SITE dans .env)" >&2; exit 1; }
+# Jars du connecteur Kafka : téléchargés une seule fois (rien ne se passe s'ils sont déjà là)
+ls docker/jars/spark-sql-kafka-*.jar >/dev/null 2>&1 || ./scripts/get_jars.sh
+
 case "$MODE" in
   ml)
-    # Mode ML : Kafka n'est pas lancé (il libère environ 1,25 Go pour l'entraînement)
+    # Mode ML : Kafka n'est pas lancé (il libère environ 384 Mo pour l'entraînement)
     # Si Kafka tournait (mode streaming précédent), on l'arrête pour libérer sa mémoire. Son volume est conservé.
     docker compose --profile streaming stop kafka >/dev/null 2>&1 || true
     docker compose up -d $BUILD --wait spark-master spark-worker-1 spark-worker-2 jupyter

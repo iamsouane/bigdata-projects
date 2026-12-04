@@ -1,16 +1,16 @@
 # Dépendances Python installées sur TOUS les nœuds Spark (master, workers, Jupyter).
-# Le même fichier servira au bootstrap EMR (Python 3.9). Chaque version a été
-# vérifiée : wheels x86_64 et arm64 disponibles pour Python 3.9 (EMR) et 3.10 (image).
+# Image : Python 3.12, Spark 4.3.0 (étape 1 bis, cluster local sur le Mac).
 #
-# pyspark n'est PAS listé : il est déjà fourni par l'image dans $SPARK_HOME/python.
-# Une 2e copie installée par pip pourrait avoir une autre version que la JVM.
+# pyspark n'est PAS listé : il est copié depuis le venv du Mac (voir Dockerfile.spark).
+# numpy, pandas et pyarrow sont alignés sur le venv du Mac (driver de secours, option B) :
+# même version côté driver et côté executors, donc pas de surprise de sérialisation Arrow.
+# Les autres versions ont été figées après le premier build (pip freeze, 04-12-2026).
+# Le fichier pour EMR (étape 4) sera séparé, car la version de Python y est différente.
 
-numpy==1.26.4          # cœur de xgboost ; < 2.0 par prudence avec PySpark 3.5
-scipy==1.13.1          # cœur de xgboost
-pandas==2.0.3          # requis par mapInPandas (utilisé par xgboost.spark) ; PySpark 3.5 exige >= 1.0.5
-pyarrow==15.0.2        # transfert JVM <-> Python en format Arrow ; PySpark 3.5 exige >= 4.0
-scikit-learn==1.5.2    # extra [pyspark] de xgboost
-cloudpickle==3.0.0     # extra [pyspark] de xgboost : sérialise le modèle entre driver et executors
-# Paquet « xgboost-cpu » : même code et même module (import xgboost), mais sans la dépendance
-# nvidia-nccl-cu12 (~200 Mo, GPU) que le paquet « xgboost » installe sur Linux x86_64. Wheels x86_64 et arm64.
-xgboost-cpu==2.1.4     # API distribuée xgboost.spark (SparkXGBClassifier)
+numpy==2.5.5           # cœur de xgboost
+pandas==3.1.1          # requis par mapInPandas (utilisé par xgboost.spark)
+pyarrow==26.0.1        # transfert JVM <-> Python en format Arrow
+scipy==1.18.1               # cœur de xgboost
+scikit-learn==1.9.1         # extra [pyspark] de xgboost
+cloudpickle==3.1.3         # extra [pyspark] de xgboost : sérialise le modèle entre driver et executors
+xgboost==3.4.1         # API distribuée xgboost.spark (SparkXGBClassifier) ; sur Linux arm64, pas de NCCL
