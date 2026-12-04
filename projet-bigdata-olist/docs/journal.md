@@ -457,6 +457,20 @@ Compte AWS : compte personnel (carte bancaire). **Écart repéré** : le compte 
 `raw/events/event_type=*/`, `raw/quarantine/` · `processed/{train,validation,test,scoring}/` · `application/` · `results/model/run_id=<id>/` · `results/metrics/run_id=<id>/` · `results/predictions/run_id=<id>/{test,scoring}[_csv]/` · `logs/` (journaux EMR).
 **Séparation test / production simulée** : `processed/test/` (labellisé, sert aux métriques) et `processed/scoring/` (sans label, commandes à scorer) sont deux préfixes distincts ; chaque prédiction porte `ensemble` et `run_id`. Les événements simulés (anomalies) ont été écartés dès le streaming (`source = historical` uniquement, rejets en quarantaine).
 
+### Pourquoi ce découpage S3 / EMR (à expliquer à l'oral)
+- **Stockage et calcul séparés.** S3 garde les données et les résultats en permanence, pour quelques centimes par mois. Le cluster EMR n'existe que le temps du calcul : on le crée avec son step, il exécute `spark-submit`, puis s'éteint seul (`--auto-terminate`). C'est le modèle **éphémère** du cloud : on paie le calcul à la seconde, et rien n'est perdu quand le cluster disparaît, puisque tout est dans S3.
+- **Préfixes par rôle.** `raw/` (événements tels que sortis du streaming), `processed/` (données préparées), `application/` (code et configuration), `results/` (sorties, une par `run_id`), `logs/` (journaux EMR). On peut relancer l'application sans écraser un run précédent, et on sait toujours quel code et quelles données ont produit un résultat.
+- **Le cluster ne garde rien.** Code, configuration et données sont lus sur S3 au démarrage : n'importe quel cluster neuf peut refaire le calcul (reproductibilité).
+- **Commandes par phases, chacune validée par l'étudiant** : 0 alerte de budget, 1 bucket et envoi, 2 vérifications gratuites, 3 cluster avec step (seule phase payante), 4 preuves et arrêt.
+
+### Phases réalisées
+- **Phase 0** : budget `olist-emr-5usd` (5 $/mois, coût **hors crédits** : `IncludeCredit=false`), e-mails à 50 % et 100 %.
+- **Phase 1** : bucket `s3://<bucket>` (nom dans `.env`, non versionné) créé dans `eu-north-1`, blocage de l'accès public activé (4 protections).
+- **Phase 2** (`./emr/run_emr.sh check`) : m5.xlarge disponible dans les 3 zones, VPC par défaut présent, rôles EMR absents. **BLOCAGE** : `elasticmapreduce:ListReleaseLabels`, `elasticmapreduce:ListClusters` et `emr-serverless:ListApplications` → `AccessDeniedException ... with an explicit deny in a service control policy`. Le compte « crédits » est membre d'une **AWS Organization** dont il n'est pas le compte de gestion ; une SCP interdit EMR. Une SCP s'applique à **tous** les utilisateurs du compte membre, root compris, et ne peut être modifiée que depuis le compte de gestion de l'organisation. Décision à prendre par l'étudiant.
+
+### Difficultés et solutions
+- **Envoi S3 interrompu** : `AWS_ERROR_HTTP_CHANNEL_THROUGHPUT_FAILURE`. Le client de transfert CRT de la CLI v2 coupe les connexions sous un débit minimum, et la connexion (10-20 Ko/s) est en dessous ; puis coupure réseau. Solution sans modifier `~/.aws/config` : fichier de configuration temporaire (`AWS_CONFIG_FILE`) avec `preferred_transfer_client = classic` et `max_concurrent_requests = 2`, `AWS_RETRY_MODE=adaptive`, `AWS_MAX_ATTEMPTS=10`, et `aws s3 sync` relancé en boucle (il ne renvoie que les fichiers manquants).
+
 ### Test local de l'application (cluster Docker, `--run-id test-local`)
 ```bash
 ./emr/package.sh --raw
