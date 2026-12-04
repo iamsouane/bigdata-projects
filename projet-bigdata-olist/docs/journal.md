@@ -528,8 +528,11 @@ aws s3 sync data/s3_staging/ s3://<bucket>/              # connexion lente : cli
 ./emr/run_emr.sh results                                 # objets produits
 ```
 
+### Relecture de l'étape 4 face à l'énoncé (partie D et § 9)
+D.1 dépôt S3 (préparées, scoring, application) ✅ · D.2 cluster, rôles IAM, permissions S3, configuration et coût justifiés ✅ · D.3 dépendances vérifiées sur les nœuds core (pas de XGBoost : modèle retenu = LR) ✅ · D.4 step `spark-submit` ✅ · D.5 lecture S3, préparation identique, **réentraînement**, métriques, prédictions test et scoring ✅ · D.6 modèle, métriques, prédictions dans S3, chemins exacts et preuves ✅ · D.7 cluster terminé (automatiquement) ✅ · § 9 organisation S3 (+ `processed/validation/`, `raw/`) ✅, fichier de prédictions avec `order_id`, `prediction`, `probability_delay` ✅, `run_id` ✅ · § 4 transfert local → S3 et séparation test / production simulée décrits ✅ · § 10.5 preuve « étape EMR réussie et objets produits dans S3 » ✅ (captures 20, 21, 22, 24).
+
 ### Reste à faire (nettoyage, sur accord)
-- Supprimer le bucket du compte « crédits » (envoi inutilisé).
+- ~~Supprimer le bucket du compte « crédits »~~ **fait le 04-12 à 17:21** (18 objets, 32,9 Mo ; preuve `docs/preuves/24_bucket_credits_avant_suppression.txt`). Le budget `olist-emr-5usd` de ce compte est gratuit et peut rester.
 - Après le rendu : retirer `AdministratorAccess` de `olist-emr` (ou supprimer l'utilisateur et sa clé), retirer la politique `Olist-S3-Access` du rôle `EMREC2Role-TP`, vider le bucket Olist si on ne le garde pas.
 
 ## Captures à faire
@@ -568,6 +571,7 @@ Le notebook 00 a été exécuté en entier (`nbconvert --execute --inplace`) : s
 | `20_emr_cluster_step.png` | Cluster EMR `TERMINATED` (« Steps completed »), step `COMPLETED`, configuration 1 + 2 m5.xlarge | 4 | ✅ rendu texte |
 | `21_emr_step_stdout.png` | Sortie du driver du step : versions sur les nœuds core, réentraînement, métriques, chemins | 4 | ✅ rendu texte |
 | `22_emr_objets_s3.png` | Objets dans S3 : raw/, processed/, application/, results/ (model, metrics, predictions par run_id) | 4 | ✅ rendu texte |
+| `24_emr_console_cluster.png` | Console EMR (capture de l'étudiant) : cluster `Terminated`, EMR 7.14.0, Spark 3.5.8, 1 primaire + 2 core, 8 min 22 s, arrêt automatique après le dernier step | 4 | ✅ capture recadrée (onglets retirés), nom, numéro de compte et bucket masqués ; l'original reste hors dépôt (`logs/`) |
 
 Les captures « rendu WebKit » sont les pages des interfaces Spark rendues hors écran par `swift scripts/web_png.swift <url> <png> [largeur] [attente_s]` (WebKit de macOS, aucun navigateur ouvert, aucun téléchargement) : c'est la page réellement servie à l'instant du rendu.
 Les captures « rendu texte » ne sont pas des captures d'écran : `macOS` refuse `screencapture` à l'agent. Ce sont les vraies sorties des commandes (`docs/preuves/*.txt`, horodatées), rendues en PNG par `scripts/terminal_png.py`.

@@ -94,6 +94,7 @@
 
 **Difficultés.** Compte AWS offert bloqué pour EMR par une *Service Control Policy* d'organisation → compte personnel avec un utilisateur IAM dédié ; premier cluster refusé en 40 s (sans coût) car la politique `AmazonEMRServicePolicy_v2` exige des ressources taguées `for-use-with-amazon-emr-managed-policies=true` ; envoi S3 sur une connexion de 10 à 20 Ko/s (client de transfert classique, reprises automatiques).
 
+![Console EMR : cluster terminé automatiquement après le step](captures/24_emr_console_cluster.png)
 ![Cluster et step EMR](captures/20_emr_cluster_step.png)
 ![Sortie du driver sur EMR](captures/21_emr_step_stdout.png)
 ![Objets produits dans S3](captures/22_emr_objets_s3.png)

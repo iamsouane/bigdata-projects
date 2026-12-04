@@ -1,0 +1,5 @@
+# 2026-12-04 17:21:21 — bucket du compte « crédits » (EMR interdit par une SCP), contenu juste AVANT suppression
+
+Total Objects: 18
+   Total Size: 32.9 MiB
+# 17:21:27 — aws s3 rb s3://<bucket-credits> --force : bucket supprimé (vérifié par aws s3 ls)
