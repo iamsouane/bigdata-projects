@@ -82,20 +82,21 @@ db.orders.aggregate([
 | 2018-08 | 6 351 | **7,7** | 7,0 | 50,8 |
 | **Ensemble** | **96 470** | **12,56** | **10,22** | |
 
-**Interprétation.** Le délai moyen est de 12,6 jours, mais la médiane n'est que de 10,2 jours :
-quelques livraisons très longues (jusqu'à 210 jours) tirent la moyenne vers le haut. Le délai
-augmente à partir de novembre 2017 (pic des commandes) et reste élevé jusqu'en mars 2018 (16,9 jours en
-février). Il baisse ensuite nettement, jusqu'à 7,7 jours en août 2018. Ce dernier chiffre est
-en partie un effet de fin de jeu de données : seules les commandes déjà livrées à la date
-d'extraction sont présentes, donc les plus rapides.
+**Interprétation.** Le délai moyen est de 12,6 jours pour une médiane de 10,2 : quelques
+livraisons très longues (jusqu'à 210 jours) tirent la moyenne vers le haut (2016-09 et 2016-12,
+avec une seule commande, ne sont pas interprétables). Le délai augmente à partir de novembre 2017
+(pic des commandes) et culmine à 16,9 jours en février 2018. Il baisse ensuite jusqu'à 7,7 jours
+en août 2018, une baisse probablement accentuée par une troncature : les dernières réceptions
+datent du 17/10/2018, donc les délais très longs des achats d'août (max 50,8 j) ne sont pas
+encore observables.
 
 ## Q2 — Score moyen des avis : à l'heure ou en retard
 
 **Définition de la ponctualité.** `order_estimated_delivery_date` est une date sans heure
 (minuit). Une comparaison à la seconde classerait « en retard » une commande reçue à 10 h le
 jour promis. On compare donc au **jour près** : la livraison est à l'heure si le jour de
-réception (`$dateTrunc` au jour) ≤ la date estimée. 1 280 commandes sont reçues le jour même de
-la date promise et changeraient de groupe avec une comparaison à la seconde.
+réception (`$dateTrunc` au jour) ≤ la date estimée. Parmi les commandes notées, 1 280 sont reçues
+le jour même de la date promise et changeraient de groupe avec une comparaison à la seconde.
 
 **Éviter les doubles comptages.** Une commande peut avoir jusqu'à 3 avis (Partie 1). Avec
 `$lookup` puis `$unwind` sur `reviews`, une commande à 2 avis pèserait deux fois dans la
@@ -175,8 +176,9 @@ qu'une livraison en avance.
    non livrées (annulées, indisponibles, en cours…) sont exclues, alors que leurs 2 841
    commandes notées ont un score moyen de **1,75**. L'échantillon écarte donc les clients les
    plus insatisfaits, et les scores « à l'heure » comme « en retard » sont plus optimistes que
-   la réalité. De plus, 5 126 avis ont été rédigés **avant** la réception de la commande :
-   pour eux, la note ne peut pas refléter la ponctualité réelle de la livraison.
+   la réalité. De plus, 5 126 avis (et non commandes) ont une `review_creation_date` (date
+   d'envoi du questionnaire) **antérieure** au jour de réception : leur note a pu être donnée
+   avant de connaître la ponctualité réelle de la livraison.
 
 2. **Corrélation ≠ causalité.** L'écart de notes montre une association, pas une preuve que le
    retard *cause* la mauvaise note. Des facteurs de confusion agissent à la fois sur le retard

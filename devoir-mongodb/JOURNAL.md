@@ -47,6 +47,7 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
   À l'heure 89 443 cmd → 4,29 ; en retard 6 381 → 2,27 (646 sans avis exclues). Naïf par avis ≈ identique (525 cmd multi-avis).
 - Limites : non-livrées notées 1,75 (biais), 5 126 avis avant réception, confusion régionale (MA 17,4 % retards vs SP 4,5 %).
 - Rapport : `rapport/partie4_livraison_satisfaction.md`.
+- Relecture (agent indépendant) : aucun bloquant, recalculs concordants. Corrections : août 2018 = troncature (dernière réception 17/10/2018) plutôt que biais de sélection, review_creation_date = envoi du questionnaire, interprétation Q1 raccourcie.
 
 ## Prochaines étapes
-- Relecture Partie 4, puis Parties 5, 6, puis README + rapport PDF.
+- Parties 5, 6, puis README + rapport PDF.
