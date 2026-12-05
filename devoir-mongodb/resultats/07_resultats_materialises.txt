@@ -16,7 +16,7 @@ Couples en double : 0
 {"source":"seller_monthly_stats","ca":226987.93,"somme_cmd_mensuelles":1124,"nb_mois":17}
 {"source":"order_items+orders","ca":226987.93,"cmd_distinctes":1124}
 
-=== Contrôle 4 — un mois au hasard recalculé (2017-11 : CA total du mois, attendu 987 765,37) ===
+=== Contrôle 4 — un mois de référence (connu en Partie 3) (2017-11 : CA total du mois, attendu 987 765,37) ===
 {"vendeurs":937,"mois":"2017-11","ca":987765.37}
 
 === Utilisation — top 5 (vendeur, mois) par CA, lecture directe sans $lookup ===
@@ -28,3 +28,7 @@ Couples en double : 0
 
 Index de seller_monthly_stats : [{"_id":1},{"seller_id":1,"mois":1},{"mois":1,"ca_articles":-1}]
 Collections sources inchangées : order_items = 112650 | orders = 99441
+
+=== Test $out / $merge vers la collection lue (tmp_source_test) — version 8.0.38 ===
+$out vers sa source   : accepté, la collection est REMPLACÉE -> [{"a":2},{"a":3}]
+$merge vers sa source : accepté, les documents sont MODIFIÉS -> [{"a":2,"b":"ajouté"},{"a":3,"b":"ajouté"}]

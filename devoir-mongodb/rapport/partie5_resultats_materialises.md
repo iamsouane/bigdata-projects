@@ -62,7 +62,10 @@ couple de façon naturelle et unique. `$merge` exige un index unique sur le cham
 sur `_id` en est un. Si on relance le pipeline, chaque document est **remplacé** par sa nouvelle
 valeur au lieu d'être dupliqué. La collection et ses index secondaires sont conservés. Il serait
 aussi possible de ne rafraîchir que le dernier mois, en ajoutant un `$match` en tête. `$out`
-aurait recréé la collection entière à chaque exécution.
+aurait recréé la collection entière à chaque exécution. Limite : `whenMatched: "replace"` ne
+supprime jamais un couple devenu obsolète (par exemple si une commande changeait de statut). Pour
+un recalcul complet, il faudrait vider la collection avant, ou utiliser `$out`. Le mois est
+calculé en UTC, car les dates ont été importées sans fuseau horaire (Partie 1).
 
 ## Vérification du contenu
 
@@ -131,17 +134,20 @@ fusionne avec son contenu.
 
 ## Pourquoi une collection de sortie distincte des sources
 
-MongoDB 8.0 n'interdit pas d'écrire dans sa propre source. Nous l'avons testé sur une collection
-temporaire : `$out` vers la collection lue la remplace par le résultat, et `$merge` vers la
-collection lue modifie ses documents. Ce serait justement destructeur dans notre cas :
+MongoDB n'interdit pas techniquement d'écrire dans sa propre source. Le script le teste sur
+une collection temporaire `tmp_source_test`, avec MongoDB 8.0.38 : `$out` vers la collection lue
+la **remplace** par le résultat (3 documents → 2), et `$merge` vers la collection lue **modifie**
+ses documents. Les deux opérations sont acceptées sans erreur. La séparation est donc un choix de
+conception, et dans notre solution l'inverse serait destructeur :
 
 - **`$out` vers `order_items`** remplacerait les 112 650 lignes brutes par 16 068 agrégats. Les
   données d'origine seraient perdues et toutes les analyses des Parties 3 et 4 deviendraient
   impossibles.
-- **`$merge` vers `order_items` ou `orders`** ajouterait des documents de statistiques au milieu
-  des lignes de commande. Les sommes suivantes compteraient alors deux fois le CA, ce qui est
-  exactement la duplication que le sujet demande d'éviter. De plus, chaque nouvelle exécution
-  relirait ses propres résultats.
+- **`$merge` vers `order_items` ou `orders`** mélangerait des documents de statistiques
+  (sans `price`, avec un `_id` composé) aux lignes de commande. Les comptages deviendraient
+  faux : `countDocuments`, nombre d'articles, `$lookup` par `order_id`… Les analyses suivantes
+  devraient filtrer ces documents à chaque fois. De plus, chaque nouvelle exécution relirait ses
+  propres résultats comme s'ils étaient des données sources.
 - Une collection distincte sépare les **données sources**, qui restent la référence, des
   **données dérivées**. Ces dernières peuvent être supprimées et recalculées à tout moment à
   partir des sources, ce qui rend le pipeline rejouable et vérifiable. C'est ce que montrent les

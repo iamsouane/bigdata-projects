@@ -6,6 +6,7 @@
 // mois = mois de order_purchase_timestamp. On part de order_items (1 doc = 1 ligne = 1 price) et
 // on ne joint que orders (côté « 1 ») : pas de duplication des montants.
 //
+// Mois calculé en UTC (dates importées sans fuseau, cf. Partie 1).
 // Choix de $merge (plutôt que $out) : _id = { seller_id, mois } est une clé naturelle, donc
 // relancer le script remplace chaque document par sa nouvelle valeur (idempotent) ; $merge
 // permettrait aussi un rafraîchissement incrémental (ex. ne recalculer que le dernier mois).
@@ -85,7 +86,7 @@ show("Contrôle 3 — recalcul direct sur les sources pour le vendeur n°1 de la
            { source: "order_items+orders", ca: Math.round(src.ca * 100) / 100, cmd_distinctes: src.cmd.length } ];
 })());
 
-show("Contrôle 4 — un mois au hasard recalculé (2017-11 : CA total du mois, attendu 987 765,37)",
+show("Contrôle 4 — un mois de référence (connu en Partie 3) (2017-11 : CA total du mois, attendu 987 765,37)",
   db.seller_monthly_stats.aggregate([ { $match: { mois: "2017-11" } },
     { $group: { _id: "$mois", vendeurs: { $sum: 1 }, ca: { $sum: "$ca_articles" } } },
     { $project: { _id: 0, mois: "$_id", vendeurs: 1, ca: { $round: [ "$ca", 2 ] } } } ]).toArray());
@@ -96,3 +97,15 @@ show("Utilisation — top 5 (vendeur, mois) par CA, lecture directe sans $lookup
 
 print("\nIndex de seller_monthly_stats :", JSON.stringify(db.seller_monthly_stats.getIndexes().map(i => i.key)));
 print("Collections sources inchangées : order_items =", db.order_items.countDocuments(), "| orders =", db.orders.countDocuments());
+
+// ---------------------------------------------------------------------------
+// Test : écrire dans sa PROPRE collection source est-il refusé ? (collection temporaire)
+// ---------------------------------------------------------------------------
+print("\n=== Test $out / $merge vers la collection lue (tmp_source_test) — version", db.version(), "===");
+db.tmp_source_test.drop();
+db.tmp_source_test.insertMany([ { a: 1 }, { a: 2 }, { a: 3 } ]);
+db.tmp_source_test.aggregate([ { $match: { a: { $gte: 2 } } }, { $out: "tmp_source_test" } ]);
+print("$out vers sa source   : accepté, la collection est REMPLACÉE ->", JSON.stringify(db.tmp_source_test.find({}, { _id: 0 }).toArray()));
+db.tmp_source_test.aggregate([ { $set: { b: "ajouté" } }, { $merge: { into: "tmp_source_test" } } ]);
+print("$merge vers sa source : accepté, les documents sont MODIFIÉS ->", JSON.stringify(db.tmp_source_test.find({}, { _id: 0 }).toArray()));
+db.tmp_source_test.drop();

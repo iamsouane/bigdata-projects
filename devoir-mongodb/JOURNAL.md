@@ -56,6 +56,7 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
   Index (seller_id, mois) et (mois, ca_articles -1).
 - Testé sur MongoDB 8.0 : $out et $merge vers leur propre source sont AUTORISÉS → la séparation est un choix de conception.
 - Rapport : `rapport/partie5_resultats_materialises.md`.
+- Relecture (agent indépendant) : aucun bloquant, recalcul indépendant 16 068 couples, 0 écart. Corrections : test $out/$merge sur sa source ajouté au script (reproductible), risque du $merge vers la source reformulé (pollution, pas double CA), limite replace/couples obsolètes, mois en UTC.
 
 ## Prochaines étapes
-- Relecture Partie 5, puis Partie 6, puis README + rapport PDF.
+- Partie 6, puis README + rapport PDF.
