@@ -49,5 +49,13 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
 - Rapport : `rapport/partie4_livraison_satisfaction.md`.
 - Relecture (agent indépendant) : aucun bloquant, recalculs concordants. Corrections : août 2018 = troncature (dernière réception 17/10/2018) plutôt que biais de sélection, review_creation_date = envoi du questionnaire, interprétation Q1 raccourcie.
 
+## Partie 5 — FAITE (2026-12-05)
+- `07_resultats_materialises.js` : order_items + $lookup orders (delivered) → $group (seller_id, mois) → $merge
+  into seller_monthly_stats, _id = {seller_id, mois}, whenMatched replace (idempotent, testé 2 exécutions).
+  16 068 docs, 2 970 vendeurs, 23 mois ; somme CA = 13 221 498,11 ; contrôles vendeur n°1 et mois 2017-11 OK.
+  Index (seller_id, mois) et (mois, ca_articles -1).
+- Testé sur MongoDB 8.0 : $out et $merge vers leur propre source sont AUTORISÉS → la séparation est un choix de conception.
+- Rapport : `rapport/partie5_resultats_materialises.md`.
+
 ## Prochaines étapes
-- Parties 5, 6, puis README + rapport PDF.
+- Relecture Partie 5, puis Partie 6, puis README + rapport PDF.

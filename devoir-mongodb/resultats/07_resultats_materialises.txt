@@ -1,0 +1,30 @@
+=== Création ===
+Documents après 1re exécution : 16068 | après 2e exécution : 16068 (idempotent)
+
+=== Exemple de documents (triés par vendeur puis mois) ===
+{"_id":{"seller_id":"0015a82c2db000af6aaaf3ae2ecb0532","mois":"2017-09"},"nb_articles":1,"seller_id":"0015a82c2db000af6aaaf3ae2ecb0532","mois":"2017-09","ca_articles":895,"nb_commandes":1}
+{"_id":{"seller_id":"0015a82c2db000af6aaaf3ae2ecb0532","mois":"2017-10"},"nb_articles":2,"seller_id":"0015a82c2db000af6aaaf3ae2ecb0532","mois":"2017-10","ca_articles":1790,"nb_commandes":2}
+{"_id":{"seller_id":"001cca7ae9ae17fb1caed9dfb1094831","mois":"2017-02"},"nb_articles":11,"seller_id":"001cca7ae9ae17fb1caed9dfb1094831","mois":"2017-02","ca_articles":1098.9,"nb_commandes":5}
+
+=== Contrôle 1 — totaux (attendu : CA 13 221 498,11 comme en Partie 3) ===
+{"nb_docs":16068,"articles":110197,"min_mois":"2016-09","max_mois":"2018-08","ca_total":13221498.11,"nb_vendeurs":2970,"nb_mois":23}
+
+=== Contrôle 2 — unicité du couple (seller_id, mois) ===
+Couples en double : 0
+
+=== Contrôle 3 — recalcul direct sur les sources pour le vendeur n°1 de la Partie 3 ===
+{"source":"seller_monthly_stats","ca":226987.93,"somme_cmd_mensuelles":1124,"nb_mois":17}
+{"source":"order_items+orders","ca":226987.93,"cmd_distinctes":1124}
+
+=== Contrôle 4 — un mois au hasard recalculé (2017-11 : CA total du mois, attendu 987 765,37) ===
+{"vendeurs":937,"mois":"2017-11","ca":987765.37}
+
+=== Utilisation — top 5 (vendeur, mois) par CA, lecture directe sans $lookup ===
+{"nb_articles":86,"seller_id":"53243585a1d6dc2643021fd1853d8905","mois":"2017-09","ca_articles":62507.57,"nb_commandes":81}
+{"nb_articles":50,"seller_id":"53243585a1d6dc2643021fd1853d8905","mois":"2017-10","ca_articles":41461.38,"nb_commandes":48}
+{"nb_articles":32,"seller_id":"53243585a1d6dc2643021fd1853d8905","mois":"2017-08","ca_articles":33096,"nb_commandes":32}
+{"nb_articles":213,"seller_id":"7d13fca15225358621be4086e1eb0964","mois":"2018-05","ca_articles":31286.81,"nb_commandes":205}
+{"nb_articles":254,"seller_id":"955fee9216a65b617aa5c0531780ce60","mois":"2018-05","ca_articles":27460.5,"nb_commandes":195}
+
+Index de seller_monthly_stats : [{"_id":1},{"seller_id":1,"mois":1},{"mois":1,"ca_articles":-1}]
+Collections sources inchangées : order_items = 112650 | orders = 99441
