@@ -35,7 +35,8 @@ paiements multiplierait aussi les prix. Deux règles évitent ces erreurs :
   `category_translation`). Chaque ligne reste donc unique. Les commandes distinctes se comptent
   avec `$addToSet` sur `order_id`.
 
-Les trois analyses donnent le même total, ce qui confirme l'absence de doublons :
+Q1 et Q3 (somme de tous les groupes, pas seulement le top 10) donnent le même total, ce qui
+confirme l'absence de doublons :
 **13 221 498,11** de CA articles sur **96 478** commandes livrées. Ce nombre est égal à
 `countDocuments({order_status: "delivered"})`. Aucune commande livrée n'est sans article.
 
@@ -86,12 +87,11 @@ db.orders.aggregate([
 | 2018-08 |             6 351 |  838 576,64 |
 | **Total** |      **96 478** | **13 221 498,11** |
 
-**Interprétation.** L'activité est presque nulle fin 2016, la phase de lancement. Elle augmente
-ensuite pendant toute l'année 2017. Le pic de novembre 2017 (7 289 commandes, environ 988 000
-de CA) correspond au Black Friday. À partir de 2018, l'activité se stabilise entre 6 000 et
-7 000 commandes livrées par mois. Novembre 2016 n'apparaît pas : aucune commande de ce mois
-n'est au statut `delivered`. Le mois retenu est celui de l'achat
-(`order_purchase_timestamp`), pas celui de la livraison.
+**Interprétation.** Après un démarrage presque nul fin 2016 (aucune commande n'est enregistrée
+en novembre 2016, d'où son absence), l'activité augmente pendant toute l'année 2017. Le pic de
+novembre 2017 (7 289 commandes, environ 988 000 de CA) coïncide avec le Black Friday. En 2018,
+l'activité se stabilise entre 6 000 et 7 000 commandes livrées par mois (mois de l'achat, pas de
+la livraison).
 
 ## Q2 — Top 10 vendeurs par CA articles
 
@@ -128,12 +128,11 @@ db.order_items.aggregate([
 | 9 | 1025f0e2d44d7041d6cf58b6550e0bfa | 138 208,56 | 1 420 |   910 |
 | 10 | 955fee9216a65b617aa5c0531780ce60 | 131 836,71 | 1 472 | 1 261 |
 
-**Interprétation.** Les vendeurs du top 10 n'ont pas tous le même profil. Le n° 2 réalise
-218 000 de CA avec seulement 400 articles, soit environ 545 par article : il vend des produits
-chers. Le n° 3 vend 1 949 articles à environ 100 en moyenne. Quand le nombre d'articles dépasse
-le nombre de commandes (n° 5 : 1 355 contre 973), certaines commandes contiennent plusieurs
-articles du même vendeur. Les commandes sont comptées avec `$addToSet`, ce qui évite de compter
-deux fois une commande à plusieurs lignes.
+**Interprétation.** Les profils diffèrent : le n° 2 réalise 218 000 de CA avec seulement 400
+articles (environ 545 par article, produits chers), tandis que le n° 3 vend 1 949 articles à
+environ 100. Quand le nombre d'articles dépasse le nombre de commandes (n° 5 : 1 355 contre 973),
+certaines commandes contiennent plusieurs articles du même vendeur ; `$addToSet` évite alors de
+compter deux fois une même commande.
 
 ## Q3 — CA articles par catégorie (top 10)
 
@@ -215,7 +214,8 @@ db.orders.aggregate([
 ```
 
 Cette question ne porte pas sur le CA. Toutes les commandes sont donc comptées, quel que soit
-leur statut. Le nombre de commandes livrées (`nb_livrees`) est indiqué à part.
+leur statut : une commande annulée ou indisponible reste une commande passée par le client.
+Le nombre de commandes livrées (`nb_livrees`) est indiqué à part.
 
 **2 997 clients** ont passé au moins 2 commandes distinctes. Parmi eux, 2 801 en ont au moins
 2 livrées. Les 10 premiers :
@@ -243,8 +243,7 @@ n'a 2 commandes ou plus. Regrouper par `customer_id` donnerait donc toujours un 
 Pour les 2 997 clients trouvés, le nombre de `customer_id` est égal au nombre de commandes. Seul
 `customer_unique_id` permet de retrouver la même personne d'une commande à l'autre.
 
-**Interprétation.** Les clients qui reviennent sont rares : 2 997 sur 96 096 clients uniques,
-soit environ 3,1 %. Presque tous n'ont passé que 2 commandes. Le profil d'Olist est donc surtout
-celui d'achats ponctuels, et la fidélisation est un levier possible. Certains cas sont
-particuliers. Par exemple, le client de Curitiba a passé 6 commandes le même jour : il s'agit
-plutôt d'un panier découpé en plusieurs commandes que de vrais achats répétés.
+**Interprétation.** Les clients qui reviennent sont rares : 2 997 sur 96 096 clients uniques
+(environ 3,1 %), presque tous avec 2 commandes seulement, ce qui fait de la fidélisation un levier
+possible. Certains cas relèvent plutôt d'un panier découpé que d'achats répétés : le client de
+Curitiba a passé ses 6 commandes le même jour.

@@ -38,6 +38,7 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
   Q3 : health_beauty n°1 ; unknown 1537 lignes (21e), 2 catégories PT ; top10 = 62 %.
   Q4 (tous statuts) : 2997 clients ≥ 2 commandes (2801 avec ≥ 2 livrées), max 17 ; 0 customer_id avec ≥ 2 commandes.
 - Rapport : `rapport/partie3_analyses_commerciales.md`.
+- Relecture (agent indépendant) le 2026-12-05 : aucun bloquant, recalculs concordants ; reformulations (nov. 2016 sans aucune commande, « coïncide avec » Black Friday, total commun Q1/Q3, interprétations ramenées à 2–4 phrases).
 
 ## Prochaines étapes
-- Relecture Partie 3 (agent indépendant), puis Parties 4, 5, 6, puis README + rapport PDF.
+- Parties 4, 5, 6, puis README + rapport PDF.
