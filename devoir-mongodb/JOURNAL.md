@@ -40,5 +40,13 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
 - Rapport : `rapport/partie3_analyses_commerciales.md`.
 - Relecture (agent indépendant) le 2026-12-05 : aucun bloquant, recalculs concordants ; reformulations (nov. 2016 sans aucune commande, « coïncide avec » Black Friday, total commun Q1/Q3, interprétations ramenées à 2–4 phrases).
 
+## Partie 4 — FAITE (2026-12-05)
+- `06_livraison_satisfaction.js` : délai = réception − achat (jours décimaux), 96 470 commandes (8 delivered sans date
+  de réception exclues ; 6 non-delivered avec date exclues). Moyen 12,56 j, médian 10,22 ; pic 16,9 j (2018-02), 7,7 j (2018-08).
+- Ponctualité au JOUR près ($dateTrunc, date estimée sans heure). Avis résumés par commande dans le $lookup.
+  À l'heure 89 443 cmd → 4,29 ; en retard 6 381 → 2,27 (646 sans avis exclues). Naïf par avis ≈ identique (525 cmd multi-avis).
+- Limites : non-livrées notées 1,75 (biais), 5 126 avis avant réception, confusion régionale (MA 17,4 % retards vs SP 4,5 %).
+- Rapport : `rapport/partie4_livraison_satisfaction.md`.
+
 ## Prochaines étapes
-- Parties 4, 5, 6, puis README + rapport PDF.
+- Relecture Partie 4, puis Parties 5, 6, puis README + rapport PDF.
