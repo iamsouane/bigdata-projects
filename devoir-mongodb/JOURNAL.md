@@ -31,6 +31,13 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
   96096 customer_unique_id. `04` : repli de catégorie (unknown = 1603 lignes, nom PT = 24 lignes),
   payé = articles + port pour 98290/98665 commandes. Rapports P1/P2 mis à jour.
 
+## Partie 3 — FAITE (2026-12-05)
+- `05_analyses_commerciales.js` (~45 s) : anti-duplication = Q1 somme des prix DANS le $lookup (sous-pipeline $group),
+  Q2/Q3 partent de order_items et ne joignent que le côté « 1 ». Total identique partout : 13 221 498,11 / 96 478 commandes livrées.
+- Q1 : 23 mois (2016-11 absent), pic 2017-11 (7289 cmd). Q2 : n°1 4869f7a5… 226 987,93.
+  Q3 : health_beauty n°1 ; unknown 1537 lignes (21e), 2 catégories PT ; top10 = 62 %.
+  Q4 (tous statuts) : 2997 clients ≥ 2 commandes (2801 avec ≥ 2 livrées), max 17 ; 0 customer_id avec ≥ 2 commandes.
+- Rapport : `rapport/partie3_analyses_commerciales.md`.
+
 ## Prochaines étapes
-- Partie 3 : 4 pipelines de CA (attention à ne pas dupliquer les montants via $lookup 1–N).
-- Parties 4, 5, 6, puis README + rapport PDF.
+- Relecture Partie 3 (agent indépendant), puis Parties 4, 5, 6, puis README + rapport PDF.
