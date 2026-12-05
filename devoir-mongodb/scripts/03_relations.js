@@ -14,6 +14,7 @@ db = db.getSiblingDB("olist_db");
 
 // Index temporaires pour accélérer les contrôles d'intégrité ($lookup sur clé indexée).
 // (orders.customer_id n'est volontairement PAS indexé ici : réservé à la Partie 6.)
+db.orders.createIndex({ order_id: 1 });
 db.customers.createIndex({ customer_id: 1 });
 db.order_items.createIndex({ order_id: 1 });
 db.reviews.createIndex({ order_id: 1 });
@@ -68,6 +69,9 @@ print("\n=== Clés orphelines ===");
 print("orders.customer_id absents de customers     :", orphans("orders", "customer_id", "customers", "customer_id"));
 print("order_items.product_id absents de products  :", orphans("order_items", "product_id", "products", "product_id"));
 print("order_items.seller_id absents de sellers    :", orphans("order_items", "seller_id", "sellers", "seller_id"));
+print("order_items.order_id absents de orders      :", orphans("order_items", "order_id", "orders", "order_id"));
+print("reviews.order_id absents de orders          :", orphans("reviews", "order_id", "orders", "order_id"));
+print("payments.order_id absents de orders         :", orphans("payments", "order_id", "orders", "order_id"));
 print("commandes sans aucun article (orders)       :", db.orders.aggregate([
   { $lookup: { from: "order_items", localField: "order_id", foreignField: "order_id", as: "i" } },
   { $match: { i: { $size: 0 } } }, { $count: "n" }]).toArray()[0]?.n ?? 0);
@@ -75,4 +79,18 @@ print("catégories produits sans traduction         :", db.products.aggregate([
   { $match: { product_category_name: { $exists: true } } },
   { $group: { _id: "$product_category_name" } },
   { $lookup: { from: "category_translation", localField: "_id", foreignField: "product_category_name", as: "t" } },
-  { $match: { t: { $size: 0 } } }, { $project: { _id: 1 } }]).toArray().map(x => x._id).join(", "));
+  { $match: { t: { $size: 0 } } }, { $sort: { _id: 1 } }, { $project: { _id: 1 } }]).toArray().map(x => x._id).join(", "));
+print("commandes sans aucun paiement (orders)      :", db.orders.aggregate([
+  { $lookup: { from: "payments", localField: "order_id", foreignField: "order_id", as: "p" } },
+  { $match: { p: { $size: 0 } } }, { $count: "n" }]).toArray()[0]?.n ?? 0);
+
+// 5. Points d'attention sur les identifiants
+print("\n=== Identifiants ===");
+print("reviews.review_id non uniques (valeurs)     :", dup("reviews", "review_id"));
+print("customer_unique_id distincts                :", db.customers.distinct("customer_unique_id").length,
+      "pour", db.customers.countDocuments(), "customer_id");
+
+// 6. Index créés par ce script (à prendre en compte en Partie 6 : aucun sur orders.customer_id)
+print("\n=== Index utilisateur présents ===");
+["orders", "customers", "order_items", "reviews", "payments", "products", "sellers"].forEach(c =>
+  print(c.padEnd(12), db[c].getIndexes().map(i => i.name).join(", ")));

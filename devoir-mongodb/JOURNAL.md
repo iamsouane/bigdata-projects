@@ -25,6 +25,12 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
 - Rédaction : `rapport/partie2_modelisation.md` (tableau embedding/références, avantage = lecture en 1 doc + atomicité,
   limite = duplication des champs dénormalisés + $unwind pour les analyses par vendeur/produit).
 
+- Relecture (agent indépendant) le 2026-12-05, aucun bloquant. Corrections :
+  `03` teste aussi order_items/reviews/payments.order_id → orders (0 orphelin), ajoute un index sur orders.order_id,
+  liste les index (aucun sur orders.customer_id), 1 commande sans paiement, 789 review_id non uniques,
+  96096 customer_unique_id. `04` : repli de catégorie (unknown = 1603 lignes, nom PT = 24 lignes),
+  payé = articles + port pour 98290/98665 commandes. Rapports P1/P2 mis à jour.
+
 ## Prochaines étapes
 - Partie 3 : 4 pipelines de CA (attention à ne pas dupliquer les montants via $lookup 1–N).
 - Parties 4, 5, 6, puis README + rapport PDF.

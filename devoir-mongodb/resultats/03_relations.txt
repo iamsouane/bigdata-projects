@@ -38,5 +38,22 @@ reviews     : {"commandes":98673,"max":3,"plusieurs":547}
 orders.customer_id absents de customers     : 0
 order_items.product_id absents de products  : 0
 order_items.seller_id absents de sellers    : 0
+order_items.order_id absents de orders      : 0
+reviews.order_id absents de orders          : 0
+payments.order_id absents de orders         : 0
 commandes sans aucun article (orders)       : 775
 catégories produits sans traduction         : pc_gamer, portateis_cozinha_e_preparadores_de_alimentos
+commandes sans aucun paiement (orders)      : 1
+
+=== Identifiants ===
+reviews.review_id non uniques (valeurs)     : 789
+customer_unique_id distincts                : 96096 pour 99441 customer_id
+
+=== Index utilisateur présents ===
+orders       _id_, order_id_1
+customers    _id_, customer_id_1
+order_items  _id_, order_id_1
+reviews      _id_, order_id_1
+payments     _id_, order_id_1
+products     _id_, product_id_1
+sellers      _id_, seller_id_1

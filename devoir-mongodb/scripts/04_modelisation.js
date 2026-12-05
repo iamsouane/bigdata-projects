@@ -103,16 +103,34 @@ print("=== Document de commande enrichi (exemple) ===");
 const example = db.orders.aggregate([ { $match: { order_id: candidate._id } }, ...enrichPipeline ]).toArray()[0];
 printjson(example);
 
-// 2. Taille des documents enrichis sur toutes les commandes (justifie l'embedding : très loin de 16 Mo)
-print("\n=== Taille BSON des documents enrichis (toutes les commandes) ===");
+// 2. Statistiques globales sur les documents enrichis (toutes les commandes) :
+//    taille BSON (justifie l'embedding), cas limites et repli des catégories.
+const translated = db.category_translation.distinct("product_category_name_english");
+print("\n=== Documents enrichis : taille et cas limites (toutes les commandes) ===");
 const t0 = Date.now();
-const size = db.orders.aggregate([
+const stats = db.orders.aggregate([
   ...enrichPipeline,
+  { $set: { _size: { $bsonSize: "$$ROOT" } } },   // taille mesurée avant tout champ technique
+  { $set: { _gap: { $abs: { $subtract: [ "$totals.paid_value",
+                     { $add: [ "$totals.items_value", "$totals.freight_value" ] } ] } } } },
   { $group: { _id: null, commandes: { $sum: 1 },
-              moy_octets: { $avg: { $bsonSize: "$$ROOT" } },
-              max_octets: { $max: { $bsonSize: "$$ROOT" } },
-              max_items: { $max: "$totals.nb_items" } } },
-  { $project: { _id: 0, commandes: 1, moy_octets: { $round: ["$moy_octets", 0] }, max_octets: 1, max_items: 1 } }
+              moy_octets: { $avg: "$_size" },
+              max_octets: { $max: "$_size" },
+              max_items: { $max: "$totals.nb_items" },
+              sans_article: { $sum: { $cond: [ { $eq: [ "$totals.nb_items", 0 ] }, 1, 0 ] } },
+              sans_paiement: { $sum: { $cond: [ { $eq: [ { $size: "$payments" }, 0 ] }, 1, 0 ] } },
+              avec_articles_et_paiement: { $sum: { $cond: [ { $and: [
+                  { $gt: [ "$totals.nb_items", 0 ] }, { $gt: [ { $size: "$payments" }, 0 ] } ] }, 1, 0 ] } },
+              paye_egal_articles_plus_port: { $sum: { $cond: [ { $and: [
+                  { $gt: [ "$totals.nb_items", 0 ] }, { $gt: [ { $size: "$payments" }, 0 ] },
+                  { $lte: [ "$_gap", 0.01 ] } ] }, 1, 0 ] } },
+              lignes_unknown: { $sum: { $size: { $filter: { input: "$items",
+                  cond: { $eq: [ "$$this.category", "unknown" ] } } } } },
+              lignes_non_traduites: { $sum: { $size: { $filter: { input: "$items",
+                  cond: { $and: [ { $ne: [ "$$this.category", "unknown" ] },
+                                  { $not: { $in: [ "$$this.category", translated ] } } ] } } } } } } },
+  { $set: { moy_octets: { $round: [ "$moy_octets", 0 ] } } },
+  { $unset: "_id" }
 ], { allowDiskUse: true }).toArray()[0];
-printjson(size);
+printjson(stats);
 print("Limite d'un document MongoDB : 16 777 216 octets (16 Mo). Durée du calcul :", Date.now() - t0, "ms");

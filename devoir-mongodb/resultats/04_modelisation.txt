@@ -61,11 +61,17 @@
   }
 }
 
-=== Taille BSON des documents enrichis (toutes les commandes) ===
+=== Documents enrichis : taille et cas limites (toutes les commandes) ===
 {
   commandes: 99441,
+  moy_octets: 1005,
   max_octets: 5781,
   max_items: 21,
-  moy_octets: 1005
+  sans_article: 775,
+  sans_paiement: 1,
+  avec_articles_et_paiement: 98665,
+  paye_egal_articles_plus_port: 98290,
+  lignes_unknown: 1603,
+  lignes_non_traduites: 24
 }
-Limite d'un document MongoDB : 16 777 216 octets (16 Mo). Durée du calcul : 22842 ms
+Limite d'un document MongoDB : 16 777 216 octets (16 Mo). Durée du calcul : 22548 ms

@@ -83,12 +83,24 @@ dans `resultats/02_types_conversion.txt`.
 | order_items → sellers | `seller_id` | N–1 |
 | products → category_translation | `product_category_name` | N–1 |
 
-**Contrôles** :
+**Contrôles** (`resultats/03_relations.txt`) :
 - Aucune clé en double côté « 1 » (`order_id`, `customer_id`, `product_id`, `seller_id`).
-- Aucune clé orpheline.
-- 775 commandes n'ont aucun article.
+- **0 clé orpheline** sur les six liens testés : `orders.customer_id` → customers,
+  `order_items.product_id` → products, `order_items.seller_id` → sellers, et
+  `order_items.order_id`, `reviews.order_id`, `payments.order_id` → orders.
+- 775 commandes n'ont aucun article et 1 commande n'a aucun paiement.
 - Deux catégories n'ont pas de traduction : `pc_gamer` et
   `portateis_cozinha_e_preparadores_de_alimentos`.
+- `reviews.review_id` **n'est pas unique** : 789 valeurs apparaissent plusieurs fois, car un
+  même avis peut être rattaché à plusieurs commandes. La clé d'un avis est donc le couple
+  (`review_id`, `order_id`).
+- `customer_unique_id` (96 096 valeurs distinctes pour 99 441 `customer_id`) identifie la
+  personne réelle. `customer_id` change à chaque commande.
+
+Pour rendre ces contrôles rapides, le script crée des index sur les clés de jointure :
+`orders.order_id`, `customers.customer_id`, `order_items.order_id`, `reviews.order_id`,
+`payments.order_id`, `products.product_id` et `sellers.seller_id`. **Aucun index n'est créé sur
+`orders.customer_id`**, car c'est l'objet des mesures de la Partie 6.
 
 **Cardinalités maximales par commande** : 21 articles, 29 paiements, 3 avis. 9 803 commandes
 ont plusieurs articles.

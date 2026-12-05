@@ -56,16 +56,23 @@ calculés. L'exemple ci-dessous est une vraie commande produite par le pipeline 
 }
 ```
 
-Contrôle de cohérence : 53,89 (articles) + 39,73 (frais de port) = 93,62 = montant payé.
+Contrôle de cohérence sur l'exemple : 53,89 (articles) + 39,73 (frais de port) = 93,62 =
+montant payé. Cette égalité n'est pas une règle générale. Elle est vraie pour 98 290 des
+98 665 commandes qui ont à la fois des articles et un paiement, soit 99,6 %. Les autres écarts
+viennent par exemple de bons d'achat ou de frais d'échelonnement.
+
+**Cas limites** : les 775 commandes sans article ont `items: []` et des totaux à 0, et la
+commande sans paiement a `payments: []`. Le document reste valide, mais les analyses doivent en
+tenir compte.
 
 ## Justification : imbrication ou référence
 
 | Entité | Choix | Raison |
 |---|---|---|
 | **Articles** (`order_items`) | **Imbriqués** (tableau `items`) | Relation 1–N « composition » : une ligne n'existe pas sans sa commande et se lit toujours avec elle. La cardinalité est bornée (21 articles au maximum, Partie 1). Une seule lecture renvoie toute la commande. |
-| **Paiements, avis** | **Imbriqués** | Même logique : propres à la commande et peu nombreux (29 paiements et 3 avis au maximum). Pour les avis, seuls le score et la date sont gardés, pas les textes longs. |
-| **Client** | **Instantané imbriqué** + référence `customer_unique_id` | Dans Olist, `customer_id` est propre à chaque commande (relation 1–1). On copie donc l'adresse de livraison au moment de l'achat (ville, État, CP), qui ne doit pas changer après coup. `customer_unique_id` sert de **référence** vers la personne réelle, qui peut passer plusieurs commandes. |
-| **Produits** | **Référence** `product_id` + catégorie dénormalisée | Un produit est partagé par de nombreuses commandes (32 951 produits). Recopier toute sa fiche (dimensions, poids, photos…) dans chaque ligne dupliquerait les données et obligerait à mettre à jour toutes les commandes à chaque modification. On ne copie que la catégorie (traduite en anglais), car les analyses de CA par catégorie en ont besoin. |
+| **Paiements, avis** | **Imbriqués** | Même logique : propres à la commande et peu nombreux (29 paiements et 3 avis au maximum). Pour les avis, on garde volontairement le `review_id`, le score et la date, mais pas les textes libres (titre, message). Ceux-ci alourdiraient chaque document sans servir aux analyses chiffrées et restent consultables dans `reviews`. |
+| **Client** | **Instantané imbriqué** + référence `customer_unique_id` | Dans Olist, `customer_id` est propre à chaque commande (relation 1–1). On copie donc l'adresse de livraison au moment de l'achat (ville, État, CP), qui ne doit pas changer après coup. `customer_unique_id` sert de **référence logique** vers la personne réelle, qui peut passer plusieurs commandes (96 096 personnes pour 99 441 `customer_id`). Il n'existe pas de collection « personnes » dont ce serait la clé : c'est un identifiant de regroupement. |
+| **Produits** | **Référence** `product_id` + catégorie dénormalisée | Un produit est partagé par de nombreuses commandes (32 951 produits). Recopier toute sa fiche (dimensions, poids, photos…) dans chaque ligne dupliquerait les données et obligerait à mettre à jour toutes les commandes à chaque modification. On ne copie que la catégorie, car les analyses de CA par catégorie en ont besoin. Elle est en anglais quand une traduction existe. Sinon, on garde le nom portugais (2 catégories, 24 lignes d'articles). Sans catégorie, la valeur est `unknown` (610 produits, 1 603 lignes d'articles). |
 | **Vendeurs** | **Référence** `seller_id` + `seller_state` dénormalisé | Même raisonnement (3 095 vendeurs partagés). L'État est copié pour les analyses régionales. La fiche complète reste dans `sellers`. |
 
 Les mesures sur les 99 441 commandes confirment que l'imbrication est raisonnable. Le document
@@ -74,12 +81,14 @@ articles). On est donc très loin de la limite de 16 Mo par document.
 
 ## Avantage et limite
 
-- **Avantage** : les lectures et analyses centrées sur la commande se font en un seul document,
-  sans `$lookup`. C'est le cas du détail d'une commande, du CA par mois, par catégorie ou par
-  État du vendeur. La commande et ses lignes s'écrivent aussi de façon **atomique**, puisque
+- **Avantage** : les lectures et analyses se font sur une seule collection, sans `$lookup`. Le
+  détail d'une commande se lit en un seul document. Le CA par mois, par catégorie ou par État
+  du vendeur s'obtient avec un simple `$unwind` sur `items` (en filtrant au besoin sur
+  `status: "delivered"`), sans jointure entre collections. La commande et ses lignes s'écrivent aussi de façon **atomique**, puisque
   MongoDB garantit l'atomicité au niveau du document.
 - **Limite** : les données dénormalisées (catégorie, État du vendeur) sont **dupliquées** et
   peuvent devenir incohérentes si la source change. Il faut alors mettre à jour de nombreux
   documents. De plus, les analyses centrées sur le vendeur ou le produit (par exemple le CA par
-  vendeur) doivent passer par `$unwind` sur `items`. Il faut aussi faire attention à ne pas
+  vendeur) doivent passer par `$unwind` sur `items`, ce qui multiplie les documents en cours de
+  traitement. Il faut aussi faire attention à ne pas
   recompter les montants de la commande (paiements, totaux) une fois par article.
