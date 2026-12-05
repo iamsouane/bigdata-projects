@@ -1,0 +1,42 @@
+=== Unicité des clés ===
+orders.order_id doublons       : 0
+customers.customer_id doublons : 0
+products.product_id doublons   : 0
+sellers.seller_id doublons     : 0
+
+=== Cardinalités par order_id ===
+order_items : {"commandes":98666,"max":21,"plusieurs":9803}
+payments    : {"commandes":99440,"max":29,"plusieurs":2961}
+reviews     : {"commandes":98673,"max":3,"plusieurs":547}
+
+=== Exemple 1–N : orders -> order_items ===
+{
+  order_id: '8272b63d03f5f79c56e9e4120aec44ef',
+  customer_id: 'fc3d1daec319d62d49bfb5e1f83123e9',
+  order_status: 'delivered',
+  nb_items: 21,
+  items: [
+    {
+      order_item_id: 1,
+      product_id: '270516a3f41dc035aa87d220228f844c',
+      price: 1.2
+    },
+    {
+      order_item_id: 2,
+      product_id: '05b515fdc76e888aada3c6d66c201dff',
+      price: 1.2
+    },
+    {
+      order_item_id: 3,
+      product_id: '05b515fdc76e888aada3c6d66c201dff',
+      price: 1.2
+    }
+  ]
+}
+
+=== Clés orphelines ===
+orders.customer_id absents de customers     : 0
+order_items.product_id absents de products  : 0
+order_items.seller_id absents de sellers    : 0
+commandes sans aucun article (orders)       : 775
+catégories produits sans traduction         : pc_gamer, portateis_cozinha_e_preparadores_de_alimentos

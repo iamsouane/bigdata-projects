@@ -1,0 +1,71 @@
+=== Document de commande enrichi (exemple) ===
+{
+  _id: '002f98c0f7efd42638ed6100ca699b42',
+  status: 'delivered',
+  dates: {
+    purchase: ISODate('2017-08-04T09:19:10.000Z'),
+    approved: ISODate('2017-08-04T09:30:15.000Z'),
+    delivered_carrier: ISODate('2017-08-04T18:09:47.000Z'),
+    delivered_customer: ISODate('2017-08-07T19:07:30.000Z'),
+    estimated_delivery: ISODate('2017-09-05T00:00:00.000Z')
+  },
+  customer: {
+    customer_id: '75fd1fb0bb511fc71ac2b2649c02b21b',
+    customer_unique_id: '2e875ea57961ad115cec13fef0920ae6',
+    city: 'porto alegre',
+    state: 'RS',
+    zip_code_prefix: '91910'
+  },
+  items: [
+    {
+      order_item_id: 1,
+      product_id: 'd41dc2f2979f52d75d78714b378d4068',
+      category: 'consoles_games',
+      seller_id: '7299e27ed73d2ad986de7f7c77d919fa',
+      seller_state: 'MG',
+      shipping_limit_date: ISODate('2017-08-10T09:30:15.000Z'),
+      price: 8.99,
+      freight_value: 32.57
+    },
+    {
+      order_item_id: 2,
+      product_id: '880be32f4db1d9f6e2bec38fb6ac23ab',
+      category: 'toys',
+      seller_id: 'fa40cc5b934574b62717c68f3d678b6d',
+      seller_state: 'SP',
+      shipping_limit_date: ISODate('2017-08-10T09:30:15.000Z'),
+      price: 44.9,
+      freight_value: 7.16
+    }
+  ],
+  payments: [
+    {
+      payment_sequential: 1,
+      payment_type: 'credit_card',
+      payment_installments: 9,
+      payment_value: 93.62
+    }
+  ],
+  reviews: [
+    {
+      review_id: '6d1c23083e960eaa5daa7505e8aa7071',
+      review_score: 5,
+      review_creation_date: ISODate('2017-08-08T00:00:00.000Z')
+    }
+  ],
+  totals: {
+    nb_items: 2,
+    items_value: 53.89,
+    freight_value: 39.73,
+    paid_value: 93.62
+  }
+}
+
+=== Taille BSON des documents enrichis (toutes les commandes) ===
+{
+  commandes: 99441,
+  max_octets: 5781,
+  max_items: 21,
+  moy_octets: 1005
+}
+Limite d'un document MongoDB : 16 777 216 octets (16 Mo). Durée du calcul : 22842 ms
