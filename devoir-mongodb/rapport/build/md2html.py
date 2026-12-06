@@ -163,7 +163,7 @@ def main():
 <h1>Devoir maison MongoDB<br>Analyse du dataset Olist</h1>
 <p>Master 2 — Big Data · UADB</p>
 <p>Enseignant : Dr Diadié Sow</p>
-<p>Étudiant : NOM_ETUDIANT</p>
+<p>Étudiant : Serigne Ismaila SOUANE</p>
 <p>Décembre 2026</p>
 </div>"""
     toc = ('<div class="toc"><h2>Sommaire</h2><ol>'

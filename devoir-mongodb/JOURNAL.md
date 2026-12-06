@@ -72,4 +72,4 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
 ## Prochaines étapes
 - README FAIT (2026-12-06).
 - Rapport PDF FAIT (2026-12-06) : `rapport/rapport_devoir_mongodb_olist.pdf` (26 p.), régénérer avec `rapport/build/build.sh`
-  (python3 stdlib md→HTML + WebKit/PDFKit via swift, aucune installation). Nom de l'étudiant à remplir (NOM_ETUDIANT dans md2html.py).
+  (python3 stdlib md→HTML + WebKit/PDFKit via swift, aucune installation). Nom de l'étudiant renseigné.
