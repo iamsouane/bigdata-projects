@@ -75,6 +75,12 @@ Le flux est contrôlé (schéma, qualité, quarantaine, suppression des doublons
 des retards de livraison est entraîné (régression logistique, Random Forest, XGBoost) et réexécuté sur EMR.
 Le journal, le rapport et la préparation de l'oral sont dans `docs/`.
 
+## Énoncés
+
+- [`Devoir_maison_MongoDB.pdf`](Devoir_maison_MongoDB.pdf) : énoncé du devoir MongoDB.
+- [`Projet_Big_Data_Kafka_Spark_Docker_EMR_M2.pdf`](Projet_Big_Data_Kafka_Spark_Docker_EMR_M2.pdf) : énoncé du projet final Olist.
+- L'énoncé du devoir EMR / PySpark est dans `aws_PySpark/Devoir_Maison_Amazon_EMR_PySpark.pdf`.
+
 ## Données et fichiers non versionnés
 
 Les jeux de données volumineux (`*.zip`, CSV Olist), les clés (`*.pem`, `*accessKeys.csv`),
