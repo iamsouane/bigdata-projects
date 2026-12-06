@@ -1,0 +1,88 @@
+=== Types avant conversion ===
+orders.order_purchase_timestamp : string: 99441
+order_items.price               : double: 112650
+payments.payment_value          : double: 103886
+
+=== Conversions ===
+orders.order_purchase_timestamp -> Date : 99441 document(s)
+orders.order_approved_at -> Date : 99281 document(s)
+orders.order_delivered_carrier_date -> Date : 97658 document(s)
+orders.order_delivered_customer_date -> Date : 96476 document(s)
+orders.order_estimated_delivery_date -> Date : 99441 document(s)
+order_items.shipping_limit_date -> Date : 112650 document(s)
+reviews.review_creation_date -> Date : 99224 document(s)
+reviews.review_answer_timestamp -> Date : 99224 document(s)
+order_items.price -> double : 0 document(s)
+order_items.freight_value -> double : 0 document(s)
+order_items.order_item_id -> int : 0 document(s)
+payments.payment_value -> double : 0 document(s)
+payments.payment_installments -> int : 0 document(s)
+payments.payment_sequential -> int : 0 document(s)
+reviews.review_score -> int : 0 document(s)
+reviews.review_comment_title -> string : 316 document(s)
+reviews.review_comment_message -> string : 28 document(s)
+sellers.seller_city -> string : 1 document(s)
+customers.customer_city -> string : 0 document(s)
+customers.customer_zip_code_prefix -> string 5 car. : 99441 document(s)
+sellers.seller_zip_code_prefix -> string 5 car. : 3095 document(s)
+geolocation.geolocation_zip_code_prefix -> string 5 car. : 1000163 document(s)
+
+=== Types après conversion ===
+orders.order_purchase_timestamp : date: 99441
+orders.order_delivered_customer_date : date: 96476, missing: 2965
+order_items.price               : double: 112650
+payments.payment_value          : double: 103886
+
+=== Vérification sur trois documents ===
+{
+  order_id: '00010242fe8c5a6d1ba2dd792cb16214',
+  order_purchase_timestamp: ISODate('2017-09-13T08:59:02.000Z'),
+  type_date: 'date'
+}
+{
+  order_id: '00018f77f2f0320c557190d7a144bdd3',
+  order_purchase_timestamp: ISODate('2017-04-26T10:53:06.000Z'),
+  type_date: 'date'
+}
+{
+  order_id: '000229ec398224ef6ca0657da4fc703e',
+  order_purchase_timestamp: ISODate('2018-01-14T14:33:31.000Z'),
+  type_date: 'date'
+}
+{
+  order_id: '00010242fe8c5a6d1ba2dd792cb16214',
+  price: 58.9,
+  type_price: 'double'
+}
+{
+  order_id: '00018f77f2f0320c557190d7a144bdd3',
+  price: 239.9,
+  type_price: 'double'
+}
+{
+  order_id: '000229ec398224ef6ca0657da4fc703e',
+  price: 199,
+  type_price: 'double'
+}
+{
+  order_id: '00010242fe8c5a6d1ba2dd792cb16214',
+  payment_value: 72.19,
+  type_payment: 'double'
+}
+{
+  order_id: '00018f77f2f0320c557190d7a144bdd3',
+  payment_value: 259.83,
+  type_payment: 'double'
+}
+{
+  order_id: '000229ec398224ef6ca0657da4fc703e',
+  payment_value: 216.87,
+  type_payment: 'double'
+}
+
+=== Valeurs manquantes (champs absents) ===
+orders sans order_approved_at             : 160
+orders sans order_delivered_carrier_date  : 1783
+orders sans order_delivered_customer_date : 2965
+  dont status delivered                   : 8
+products sans product_category_name       : 610

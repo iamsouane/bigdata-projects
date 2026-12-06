@@ -1,0 +1,73 @@
+=== Périmètre ===
+Commandes delivered                          : 96478
+  dont sans order_delivered_customer_date    : 8
+  dont sans order_purchase_timestamp         : 0
+  retenues (deux dates présentes)            : 96470
+Commandes NON delivered ayant une date de réception (exclues) : 6
+Retenues avec date de réception < date d'achat : 0
+Retenues sans order_estimated_delivery_date  : 0
+
+=== Q1 — délai moyen de livraison par mois d'achat (23 mois) ===
+{"nb_commandes":1,"mois":"2016-09","delai_moyen_j":54.8,"delai_median_j":54.8,"delai_max_j":54.8}
+{"nb_commandes":265,"mois":"2016-10","delai_moyen_j":19.6,"delai_median_j":17.9,"delai_max_j":70.2}
+{"nb_commandes":1,"mois":"2016-12","delai_moyen_j":4.7,"delai_median_j":4.7,"delai_max_j":4.7}
+{"nb_commandes":750,"mois":"2017-01","delai_moyen_j":12.6,"delai_median_j":10.7,"delai_max_j":103.9}
+{"nb_commandes":1653,"mois":"2017-02","delai_moyen_j":13.2,"delai_median_j":11,"delai_max_j":209.6}
+{"nb_commandes":2546,"mois":"2017-03","delai_moyen_j":13,"delai_median_j":10.1,"delai_max_j":195.6}
+{"nb_commandes":2303,"mois":"2017-04","delai_moyen_j":14.9,"delai_median_j":12.7,"delai_max_j":168.2}
+{"nb_commandes":3545,"mois":"2017-05","delai_moyen_j":11.3,"delai_median_j":9.8,"delai_max_j":182.7}
+{"nb_commandes":3135,"mois":"2017-06","delai_moyen_j":12,"delai_median_j":10.8,"delai_max_j":175.2}
+{"nb_commandes":3872,"mois":"2017-07","delai_moyen_j":11.6,"delai_median_j":10.2,"delai_max_j":86.1}
+{"nb_commandes":4193,"mois":"2017-08","delai_moyen_j":11.1,"delai_median_j":9.8,"delai_max_j":115.2}
+{"nb_commandes":4150,"mois":"2017-09","delai_moyen_j":11.9,"delai_median_j":10.3,"delai_max_j":132.1}
+{"nb_commandes":4478,"mois":"2017-10","delai_moyen_j":11.9,"delai_median_j":10.3,"delai_max_j":109.8}
+{"nb_commandes":7288,"mois":"2017-11","delai_moyen_j":15.2,"delai_median_j":12.7,"delai_max_j":173.1}
+{"nb_commandes":5513,"mois":"2017-12","delai_moyen_j":15.4,"delai_median_j":13.1,"delai_max_j":138.3}
+{"nb_commandes":7069,"mois":"2018-01","delai_moyen_j":14.1,"delai_median_j":11.8,"delai_max_j":191.5}
+{"nb_commandes":6555,"mois":"2018-02","delai_moyen_j":16.9,"delai_median_j":14.3,"delai_max_j":208.4}
+{"nb_commandes":7003,"mois":"2018-03","delai_moyen_j":16.3,"delai_median_j":13.4,"delai_max_j":103.8}
+{"nb_commandes":6798,"mois":"2018-04","delai_moyen_j":11.5,"delai_median_j":9.3,"delai_max_j":108.4}
+{"nb_commandes":6749,"mois":"2018-05","delai_moyen_j":11.4,"delai_median_j":9.1,"delai_max_j":143.4}
+{"nb_commandes":6096,"mois":"2018-06","delai_moyen_j":9.2,"delai_median_j":8,"delai_max_j":136.8}
+{"nb_commandes":6156,"mois":"2018-07","delai_moyen_j":9,"delai_median_j":7.5,"delai_max_j":77.7}
+{"nb_commandes":6351,"mois":"2018-08","delai_moyen_j":7.7,"delai_median_j":7,"delai_max_j":50.8}
+
+=== Q1 — ensemble de la période ===
+{"nb_commandes":96470,"delai_moyen_j":12.56,"delai_median_j":10.22}
+
+=== Q2 — score moyen selon la ponctualité (1 commande = 1 poids) ===
+{"nb_commandes":6381,"cmd_plusieurs_avis":28,"livraison":"en retard","score_moyen":2.27,"pct_1_2_etoiles":62.4,"pct_5_etoiles":16.5}
+{"nb_commandes":89443,"cmd_plusieurs_avis":497,"livraison":"à l'heure","score_moyen":4.29,"pct_1_2_etoiles":9.2,"pct_5_etoiles":62.2}
+
+=== Q2 — score moyen par tranche d'écart à la date promise ===
+{"nb_commandes":56905,"tranche":"≥ 10 j d'avance","score_moyen":4.32}
+{"nb_commandes":31258,"tranche":"1 à 9 j d'avance","score_moyen":4.24}
+{"nb_commandes":1280,"tranche":"le jour promis","score_moyen":4.04}
+{"nb_commandes":1852,"tranche":"1 à 3 j de retard","score_moyen":3.29}
+{"nb_commandes":1748,"tranche":"4 à 7 j de retard","score_moyen":2.11}
+{"nb_commandes":1446,"tranche":"8 à 14 j de retard","score_moyen":1.67}
+{"nb_commandes":1335,"tranche":"≥ 15 j de retard","score_moyen":1.73}
+
+=== Q2 — contrôle : moyenne NAÏVE par avis (à ne pas utiliser) ===
+{"nb_lignes":6409,"en_retard":true,"nb_commandes":6381,"score_moyen":2.271}
+{"nb_lignes":89944,"en_retard":false,"nb_commandes":89443,"score_moyen":4.29}
+
+=== Limites : données ===
+Commandes retenues sans aucun avis : 646
+
+=== Score moyen des commandes NON livrées (exclues de l'analyse) ===
+{"nb_commandes":2841,"score_moyen":1.75}
+Avis créés AVANT la réception de la commande (commandes retenues) : 5126
+
+=== Part des retards par état du client (5 états les plus et les moins en retard, >= 500 commandes) ===
+{"etat":"MA","nb_commandes":717,"pct_retard":17.4}
+{"etat":"CE","nb_commandes":1279,"pct_retard":13.8}
+{"etat":"BA","nb_commandes":3256,"pct_retard":12.2}
+{"etat":"RJ","nb_commandes":12350,"pct_retard":12.1}
+{"etat":"PA","nb_commandes":946,"pct_retard":11.2}
+{"etat":"..."}
+{"etat":"MT","nb_commandes":886,"pct_retard":6}
+{"etat":"DF","nb_commandes":2080,"pct_retard":5.7}
+{"etat":"MG","nb_commandes":11354,"pct_retard":4.6}
+{"etat":"SP","nb_commandes":40494,"pct_retard":4.5}
+{"etat":"PR","nb_commandes":4923,"pct_retard":4}

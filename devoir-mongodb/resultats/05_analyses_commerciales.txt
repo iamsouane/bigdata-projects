@@ -1,0 +1,84 @@
+
+=== Q1 — commandes livrées et CA articles par mois (23 mois) ===
+{"nb_commandes":1,"mois":"2016-09","ca_articles":134.97}
+{"nb_commandes":265,"mois":"2016-10","ca_articles":40325.11}
+{"nb_commandes":1,"mois":"2016-12","ca_articles":10.9}
+{"nb_commandes":750,"mois":"2017-01","ca_articles":111798.36}
+{"nb_commandes":1653,"mois":"2017-02","ca_articles":234223.4}
+{"nb_commandes":2546,"mois":"2017-03","ca_articles":359198.85}
+{"nb_commandes":2303,"mois":"2017-04","ca_articles":340669.68}
+{"nb_commandes":3546,"mois":"2017-05","ca_articles":489338.25}
+{"nb_commandes":3135,"mois":"2017-06","ca_articles":421923.37}
+{"nb_commandes":3872,"mois":"2017-07","ca_articles":481604.52}
+{"nb_commandes":4193,"mois":"2017-08","ca_articles":554699.7}
+{"nb_commandes":4150,"mois":"2017-09","ca_articles":607399.67}
+{"nb_commandes":4478,"mois":"2017-10","ca_articles":648247.65}
+{"nb_commandes":7289,"mois":"2017-11","ca_articles":987765.37}
+{"nb_commandes":5513,"mois":"2017-12","ca_articles":726033.19}
+{"nb_commandes":7069,"mois":"2018-01","ca_articles":924645}
+{"nb_commandes":6555,"mois":"2018-02","ca_articles":826437.13}
+{"nb_commandes":7003,"mois":"2018-03","ca_articles":953356.25}
+{"nb_commandes":6798,"mois":"2018-04","ca_articles":973534.09}
+{"nb_commandes":6749,"mois":"2018-05","ca_articles":977544.69}
+{"nb_commandes":6099,"mois":"2018-06","ca_articles":856077.86}
+{"nb_commandes":6159,"mois":"2018-07","ca_articles":867953.46}
+{"nb_commandes":6351,"mois":"2018-08","ca_articles":838576.64}
+Total : commandes = 96478 | CA = 13221498.11
+Commandes livrées sans ligne d'article : 0
+Contrôle anti-duplication : nb de commandes livrées = 96478
+
+=== Q2 — top 10 vendeurs (CA articles, commandes livrées) ===
+{"nb_articles":1148,"seller_id":"4869f7a5dfa277a7dca6462dcf3b52b2","ca_articles":226987.93,"nb_commandes":1124}
+{"nb_articles":400,"seller_id":"53243585a1d6dc2643021fd1853d8905","ca_articles":217940.44,"nb_commandes":348}
+{"nb_articles":1949,"seller_id":"4a3ca9315b744ce9f8e9374361493884","ca_articles":196882.12,"nb_commandes":1772}
+{"nb_articles":579,"seller_id":"fa1c13f2614d7b5c4749cbc52fecda94","ca_articles":190917.14,"nb_commandes":578}
+{"nb_articles":1355,"seller_id":"7c67e1448b00f6e969d365cea6b010ab","ca_articles":186570.05,"nb_commandes":973}
+{"nb_articles":322,"seller_id":"7e93a43ef30c4f03f38b393420bc753a","ca_articles":165981.49,"nb_commandes":319}
+{"nb_articles":1548,"seller_id":"da8622b14eb17ae2831f4ac5b9dab84a","ca_articles":159816.87,"nb_commandes":1311}
+{"nb_articles":1155,"seller_id":"7a67c85e85bb2ce8582c35f2203ad736","ca_articles":139658.69,"nb_commandes":1145}
+{"nb_articles":1420,"seller_id":"1025f0e2d44d7041d6cf58b6550e0bfa","ca_articles":138208.56,"nb_commandes":910}
+{"nb_articles":1472,"seller_id":"955fee9216a65b617aa5c0531780ce60","ca_articles":131836.71,"nb_commandes":1261}
+
+=== Q3 — top 10 catégories (CA articles, commandes livrées) ===
+{"nb_articles":9465,"categorie":"health_beauty","ca_articles":1233131.72}
+{"nb_articles":5859,"categorie":"watches_gifts","ca_articles":1166176.98}
+{"nb_articles":10953,"categorie":"bed_bath_table","ca_articles":1023434.76}
+{"nb_articles":8431,"categorie":"sports_leisure","ca_articles":954852.55}
+{"nb_articles":7644,"categorie":"computers_accessories","ca_articles":888724.61}
+{"nb_articles":8160,"categorie":"furniture_decor","ca_articles":711927.69}
+{"nb_articles":6795,"categorie":"housewares","ca_articles":615628.69}
+{"nb_articles":3718,"categorie":"cool_stuff","ca_articles":610204.1}
+{"nb_articles":4140,"categorie":"auto","ca_articles":578966.65}
+{"nb_articles":4030,"categorie":"toys","ca_articles":471286.48}
+
+=== Q3 — traitement des catégories (toutes catégories confondues) ===
+{"nb_lignes":1537,"statut":"absente (unknown)","categorie":"unknown","ca_articles":170726.63}
+{"nb_lignes":14,"statut":"non traduite (nom PT)","categorie":"portateis_cozinha_e_preparadores_de_alimentos","ca_articles":3933.63}
+{"nb_lignes":8,"statut":"non traduite (nom PT)","categorie":"pc_gamer","ca_articles":1306.95}
+{"nb_lignes":108638,"statut":"traduite","categorie":null,"ca_articles":13045530.9}
+Nombre total de catégories (après repli) : 74
+
+=== Q4 — clients avec >= 2 commandes distinctes (10 premiers sur 2997) ===
+{"nb_livrees":15,"ville":"sao paulo","etat":"SP","nb_commandes":17,"nb_customer_ids":17,"customer_unique_id":"8d50f5eadf50201ccdcedfb9e2ac8455","premiere":"2017-05-15","derniere":"2018-08-20"}
+{"nb_livrees":9,"ville":"praia grande","etat":"SP","nb_commandes":9,"nb_customer_ids":9,"customer_unique_id":"3e43e6105506432c953e165fb2acf44c","premiere":"2017-09-18","derniere":"2018-02-27"}
+{"nb_livrees":7,"ville":"ituiutaba","etat":"MG","nb_commandes":7,"nb_customer_ids":7,"customer_unique_id":"1b6c7548a2a1f9037c1fd3ddfed95f33","premiere":"2017-11-13","derniere":"2018-02-14"}
+{"nb_livrees":7,"ville":"santos","etat":"SP","nb_commandes":7,"nb_customer_ids":7,"customer_unique_id":"6469f99c1f9dfae7733b25662e7f1782","premiere":"2017-09-19","derniere":"2018-06-28"}
+{"nb_livrees":7,"ville":"recife","etat":"PE","nb_commandes":7,"nb_customer_ids":7,"customer_unique_id":"ca77025e7201e3b30c44b472ff346268","premiere":"2017-10-09","derniere":"2018-06-01"}
+{"nb_livrees":6,"ville":"curitiba","etat":"PR","nb_commandes":6,"nb_customer_ids":6,"customer_unique_id":"12f5d6e1cbf93dafd9dcc19095df0b3d","premiere":"2017-01-05","derniere":"2017-01-05"}
+{"nb_livrees":6,"ville":"jandira","etat":"SP","nb_commandes":6,"nb_customer_ids":6,"customer_unique_id":"47c1a3033b8b77b3ab6e109eb4d5fdf3","premiere":"2017-08-07","derniere":"2018-01-24"}
+{"nb_livrees":6,"ville":"rio de janeiro","etat":"RJ","nb_commandes":6,"nb_customer_ids":6,"customer_unique_id":"63cfc61cee11cbe306bff5857d00bfe4","premiere":"2017-05-11","derniere":"2018-05-28"}
+{"nb_livrees":6,"ville":"garanhuns","etat":"PE","nb_commandes":6,"nb_customer_ids":6,"customer_unique_id":"dc813062e0fc23409cd255f7f53c7074","premiere":"2017-07-01","derniere":"2018-08-23"}
+{"nb_livrees":5,"ville":"santo andre","etat":"SP","nb_commandes":6,"nb_customer_ids":6,"customer_unique_id":"de34b16117594161a6a89c50b289d35a","premiere":"2017-11-03","derniere":"2018-01-17"}
+
+=== Q4 — répartition par nombre de commandes ===
+{"nb_commandes":2,"nb_clients":2745}
+{"nb_commandes":3,"nb_clients":203}
+{"nb_commandes":4,"nb_clients":30}
+{"nb_commandes":5,"nb_clients":8}
+{"nb_commandes":6,"nb_clients":6}
+{"nb_commandes":7,"nb_clients":3}
+{"nb_commandes":9,"nb_clients":1}
+{"nb_commandes":17,"nb_clients":1}
+Clients dont >= 2 commandes livrées : 2801
+customer_unique_id ayant autant de customer_id que de commandes : 2997 / 2997
+Contrôle : customer_id avec >= 2 commandes : 0
