@@ -4,3 +4,7 @@
 .DS_Store
 kafka-4.2.2/
 .venv/
+
+# Instructions locales (non versionnées)
+CLAUDE.md
+.claude/
