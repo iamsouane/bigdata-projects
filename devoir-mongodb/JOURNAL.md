@@ -70,4 +70,4 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
   E+R sans S, clés écartées sans FETCH, variante couverte ajoutée, en-tête du script (index laissés en place).
 
 ## Prochaines étapes
-- README + rapport PDF.
+- README FAIT (2026-12-06). Reste : rapport PDF.
