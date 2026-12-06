@@ -58,5 +58,12 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
 - Rapport : `rapport/partie5_resultats_materialises.md`.
 - Relecture (agent indépendant) : aucun bloquant, recalcul indépendant 16 068 couples, 0 écart. Corrections : test $out/$merge sur sa source ajouté au script (reproductible), risque du $merge vers la source reformulé (pollution, pas double CA), limite replace/couples obsolètes, mois en UTC.
 
+## Partie 6 — FAITE (2026-12-06)
+- `08_index_performances.js` : rejouable (supprime customer_id_1 et les index 6.3 au début). customer_id fc3d1dae… (cmd 8272b63d…).
+- 6.1 : COLLSCAN, 99 441 docs, 0 clé, 465 ms à froid (médiane 18 ms). 6.2 : FETCH>IXSCAN, 1 doc, 1 clé, 3 ms (médiane 0).
+- 6.3 : index { order_status: 1, order_purchase_timestamp: 1 } (ESR). T4 2017 livrées = 17 280 : 17 280 clés vs 17 848
+  pour l'ordre inverse (hint) ; COLLSCAN 33 ms, index 11 ms, inverse 13 ms (médianes). Moteur choisit l'index ESR.
+- Rapport : `rapport/partie6_index_performances.md`.
+
 ## Prochaines étapes
-- Partie 6, puis README + rapport PDF.
+- Relecture Partie 6, puis README + rapport PDF.

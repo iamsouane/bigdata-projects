@@ -1,0 +1,206 @@
+
+=== Index de orders au départ ===
+[
+  '_id_',
+  'order_id_1'
+]
+
+customer_id choisi : fc3d1daec319d62d49bfb5e1f83123e9
+
+=== 6.1 Avant index — résumé ===
+{
+  plan: 'COLLSCAN',
+  nReturned: 1,
+  totalDocsExamined: 99441,
+  totalKeysExamined: 0,
+  executionTimeMillis: 465,
+  plansRejetes: 0
+}
+
+=== 6.1 Avant index — extrait brut (winningPlan) ===
+{
+  isCached: false,
+  stage: 'COLLSCAN',
+  filter: {
+    customer_id: {
+      '$eq': 'fc3d1daec319d62d49bfb5e1f83123e9'
+    }
+  },
+  direction: 'forward'
+}
+
+=== 6.1 Avant index — temps sur 7 exécutions (ms) ===
+{
+  mesures: [
+    18,
+    18,
+    18,
+    18,
+    22,
+    30,
+    52
+  ],
+  mediane: 18
+}
+
+=== 6.2 Après index — résumé ===
+{
+  plan: 'FETCH > IXSCAN(customer_id_1)',
+  nReturned: 1,
+  totalDocsExamined: 1,
+  totalKeysExamined: 1,
+  executionTimeMillis: 3,
+  plansRejetes: 0
+}
+
+=== 6.2 Après index — extrait brut (winningPlan) ===
+{
+  isCached: false,
+  stage: 'FETCH',
+  inputStage: {
+    stage: 'IXSCAN',
+    keyPattern: {
+      customer_id: 1
+    },
+    indexName: 'customer_id_1',
+    isMultiKey: false,
+    multiKeyPaths: {
+      customer_id: []
+    },
+    isUnique: false,
+    isSparse: false,
+    isPartial: false,
+    indexVersion: 2,
+    direction: 'forward',
+    indexBounds: {
+      customer_id: [
+        '["fc3d1daec319d62d49bfb5e1f83123e9", "fc3d1daec319d62d49bfb5e1f83123e9"]'
+      ]
+    }
+  }
+}
+
+=== 6.2 Après index — temps sur 7 exécutions (ms) ===
+{
+  mesures: [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  mediane: 0
+}
+
+Nombre de commandes livrées au T4 2017 : 17280
+Répartition des statuts (sélectivité de order_status) :
+  delivered   96478
+  shipped     1107
+  canceled    625
+  unavailable 609
+  invoiced    314
+  processing  301
+  created     5
+  approved    2
+
+=== 6.3 Sans index adapté ===
+{
+  plan: 'COLLSCAN',
+  nReturned: 17280,
+  totalDocsExamined: 99441,
+  totalKeysExamined: 0,
+  executionTimeMillis: 30,
+  plansRejetes: 0
+}
+
+=== 6.3 Index { order_status: 1, order_purchase_timestamp: 1 } ===
+{
+  plan: 'FETCH > IXSCAN(order_status_1_order_purchase_timestamp_1)',
+  nReturned: 17280,
+  totalDocsExamined: 17280,
+  totalKeysExamined: 17280,
+  executionTimeMillis: 15,
+  plansRejetes: 0
+}
+
+=== 6.3 Extrait brut (bornes de l'IXSCAN) ===
+{
+  order_status: [
+    '["delivered", "delivered"]'
+  ],
+  order_purchase_timestamp: [
+    '[new Date(1506816000000), new Date(1514764800000))'
+  ]
+}
+
+=== 6.3 Ordre inverse { order_purchase_timestamp: 1, order_status: 1 } (hint) ===
+{
+  plan: 'FETCH > IXSCAN(order_purchase_timestamp_1_order_status_1)',
+  nReturned: 17280,
+  totalDocsExamined: 17280,
+  totalKeysExamined: 17848,
+  executionTimeMillis: 19,
+  plansRejetes: 0
+}
+
+=== 6.3 Plan choisi par le moteur quand les deux index existent ===
+{
+  plan: 'FETCH > IXSCAN(order_status_1_order_purchase_timestamp_1)',
+  nReturned: 17280,
+  totalDocsExamined: 17280,
+  totalKeysExamined: 17280,
+  executionTimeMillis: 13,
+  plansRejetes: 1
+}
+
+=== 6.3 Temps (7 exécutions) — index retenu ===
+{
+  mesures: [
+    9,
+    10,
+    11,
+    11,
+    11,
+    12,
+    13
+  ],
+  mediane: 11
+}
+
+=== 6.3 Temps (7 exécutions) — ordre inverse ===
+{
+  mesures: [
+    12,
+    12,
+    13,
+    13,
+    15,
+    16,
+    17
+  ],
+  mediane: 13
+}
+
+=== 6.3 Temps (7 exécutions) — COLLSCAN forcé ===
+{
+  mesures: [
+    32,
+    33,
+    33,
+    33,
+    35,
+    43,
+    47
+  ],
+  mediane: 33
+}
+
+=== Index de orders à la fin ===
+[
+  '_id_',
+  'order_id_1',
+  'customer_id_1',
+  'order_status_1_order_purchase_timestamp_1'
+]
