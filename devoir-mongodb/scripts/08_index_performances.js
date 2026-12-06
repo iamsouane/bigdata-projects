@@ -5,11 +5,16 @@
 // pour que la mesure « avant index » parte toujours d'une collection sans index sur customer_id.
 // Les champs utiles de explain("executionStats") sont extraits par un parcours récursif du plan
 // (ils se trouvent à différents niveaux de l'objet retourné).
+// En fin de script, customer_id_1 et { order_status, order_purchase_timestamp } restent en place ;
+// l'index d'ordre inverse, créé seulement pour la comparaison, est supprimé.
+// Valeur de temps retenue dans le rapport = médiane des 7 exécutions (la 1re exécution à froid
+// n'est pas reproductible).
 
 db = db.getSiblingDB("olist_db");
 
 // --- Outils ------------------------------------------------------------------
 // Liste des étapes du plan gagnant, de la racine vers les feuilles (ex. "FETCH > IXSCAN").
+// Ne suit que la 1re branche (inputStages[0]) : suffisant ici, à adapter pour un plan OR / SORT_MERGE.
 function etapes(plan) {
   const res = [];
   let p = plan;
@@ -82,10 +87,10 @@ show("6.3 Sans index adapté", resume(q63()));
 
 // Index retenu : égalité (order_status) d'abord, intervalle (order_purchase_timestamp) ensuite.
 db.orders.createIndex({ order_status: 1, order_purchase_timestamp: 1 });
-show("6.3 Index { order_status: 1, order_purchase_timestamp: 1 }", resume(q63()));
-show("6.3 Extrait brut (bornes de l'IXSCAN)",
-     q63().queryPlanner.winningPlan.queryPlan?.inputStage?.indexBounds
-       ?? q63().queryPlanner.winningPlan.inputStage.indexBounds);
+const exp63 = q63();
+show("6.3 Index { order_status: 1, order_purchase_timestamp: 1 }", resume(exp63));
+const wp63 = exp63.queryPlanner.winningPlan.queryPlan || exp63.queryPlanner.winningPlan;
+show("6.3 Extrait brut (bornes de l'IXSCAN)", wp63.inputStage.indexBounds);
 
 // Comparaison avec l'ordre inverse (forcé par hint) pour justifier l'ordre des champs.
 db.orders.createIndex({ order_purchase_timestamp: 1, order_status: 1 });
@@ -98,6 +103,11 @@ show("6.3 Temps (7 exécutions) — ordre inverse",
      medianeTemps(q63hint({ order_purchase_timestamp: 1, order_status: 1 })));
 show("6.3 Temps (7 exécutions) — COLLSCAN forcé",
      medianeTemps(q63hint({ $natural: 1 })));
+
+// Requête couverte : projection limitée aux champs de l'index -> plus de FETCH.
+show("6.3 Variante couverte (projection sur les champs de l'index)",
+     resume(db.orders.find(periode, { _id: 0, order_status: 1, order_purchase_timestamp: 1 })
+              .hint({ order_status: 1, order_purchase_timestamp: 1 }).explain("executionStats")));
 
 // On ne garde que l'index retenu.
 db.orders.dropIndex("order_purchase_timestamp_1_order_status_1");

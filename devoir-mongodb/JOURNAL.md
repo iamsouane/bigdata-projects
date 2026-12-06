@@ -60,10 +60,14 @@ Structure : `scripts/` (numérotés, rejouables), `resultats/` (sorties texte po
 
 ## Partie 6 — FAITE (2026-12-06)
 - `08_index_performances.js` : rejouable (supprime customer_id_1 et les index 6.3 au début). customer_id fc3d1dae… (cmd 8272b63d…).
-- 6.1 : COLLSCAN, 99 441 docs, 0 clé, 465 ms à froid (médiane 18 ms). 6.2 : FETCH>IXSCAN, 1 doc, 1 clé, 3 ms (médiane 0).
+- 6.1 : COLLSCAN, 99 441 docs, 0 clé, 1re mesure 465 ms (1re exécution) puis 57 ms (relance), médiane 18 ms. 6.2 : FETCH>IXSCAN, 1 doc, 1 clé, médiane 0 (< 1 ms).
 - 6.3 : index { order_status: 1, order_purchase_timestamp: 1 } (ESR). T4 2017 livrées = 17 280 : 17 280 clés vs 17 848
-  pour l'ordre inverse (hint) ; COLLSCAN 33 ms, index 11 ms, inverse 13 ms (médianes). Moteur choisit l'index ESR.
+  pour l'ordre inverse (hint) ; COLLSCAN 30 ms, index 9 ms, inverse 10 ms (médianes, sortie actuelle) ; variante couverte PROJECTION_COVERED 0 doc. Moteur choisit l'index ESR.
 - Rapport : `rapport/partie6_index_performances.md`.
 
+- Relecture (agent indépendant) : aucun bloquant, chiffres concordants (568 = non-delivered du T4 2017). Corrections :
+  1re mesure déclarée non reproductible (cache froid « probablement »), comparaison à cache chaud 18 vs 0 ms (0 = < 1 ms),
+  E+R sans S, clés écartées sans FETCH, variante couverte ajoutée, en-tête du script (index laissés en place).
+
 ## Prochaines étapes
-- Relecture Partie 6, puis README + rapport PDF.
+- README + rapport PDF.

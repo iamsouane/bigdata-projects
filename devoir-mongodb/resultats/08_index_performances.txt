@@ -13,7 +13,7 @@ customer_id choisi : fc3d1daec319d62d49bfb5e1f83123e9
   nReturned: 1,
   totalDocsExamined: 99441,
   totalKeysExamined: 0,
-  executionTimeMillis: 465,
+  executionTimeMillis: 57,
   plansRejetes: 0
 }
 
@@ -36,9 +36,9 @@ customer_id choisi : fc3d1daec319d62d49bfb5e1f83123e9
     18,
     18,
     18,
-    22,
-    30,
-    52
+    18,
+    20,
+    27
   ],
   mediane: 18
 }
@@ -49,7 +49,7 @@ customer_id choisi : fc3d1daec319d62d49bfb5e1f83123e9
   nReturned: 1,
   totalDocsExamined: 1,
   totalKeysExamined: 1,
-  executionTimeMillis: 3,
+  executionTimeMillis: 2,
   plansRejetes: 0
 }
 
@@ -121,7 +121,7 @@ Répartition des statuts (sélectivité de order_status) :
   nReturned: 17280,
   totalDocsExamined: 17280,
   totalKeysExamined: 17280,
-  executionTimeMillis: 15,
+  executionTimeMillis: 12,
   plansRejetes: 0
 }
 
@@ -141,7 +141,7 @@ Répartition des statuts (sélectivité de order_status) :
   nReturned: 17280,
   totalDocsExamined: 17280,
   totalKeysExamined: 17848,
-  executionTimeMillis: 19,
+  executionTimeMillis: 14,
   plansRejetes: 0
 }
 
@@ -151,7 +151,7 @@ Répartition des statuts (sélectivité de order_status) :
   nReturned: 17280,
   totalDocsExamined: 17280,
   totalKeysExamined: 17280,
-  executionTimeMillis: 13,
+  executionTimeMillis: 11,
   plansRejetes: 1
 }
 
@@ -159,42 +159,52 @@ Répartition des statuts (sélectivité de order_status) :
 {
   mesures: [
     9,
-    10,
-    11,
-    11,
-    11,
-    12,
-    13
+    9,
+    9,
+    9,
+    9,
+    9,
+    10
   ],
-  mediane: 11
+  mediane: 9
 }
 
 === 6.3 Temps (7 exécutions) — ordre inverse ===
 {
   mesures: [
-    12,
-    12,
-    13,
-    13,
-    15,
-    16,
-    17
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    11
   ],
-  mediane: 13
+  mediane: 10
 }
 
 === 6.3 Temps (7 exécutions) — COLLSCAN forcé ===
 {
   mesures: [
-    32,
-    33,
-    33,
-    33,
-    35,
-    43,
-    47
+    30,
+    30,
+    30,
+    30,
+    30,
+    30,
+    30
   ],
-  mediane: 33
+  mediane: 30
+}
+
+=== 6.3 Variante couverte (projection sur les champs de l'index) ===
+{
+  plan: 'PROJECTION_COVERED > IXSCAN(order_status_1_order_purchase_timestamp_1)',
+  nReturned: 17280,
+  totalDocsExamined: 0,
+  totalKeysExamined: 17280,
+  executionTimeMillis: 5,
+  plansRejetes: 0
 }
 
 === Index de orders à la fin ===
