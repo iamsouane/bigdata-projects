@@ -1,0 +1,8 @@
+# Kafka natif (GraalVM, sans JVM) + dossier de données appartenant à « appuser » (uid 1000).
+# Sans ce dossier dans l'image, Docker le crée au montage du volume avec root comme propriétaire,
+# et Kafka (qui tourne en appuser) échoue avec AccessDeniedException au formatage KRaft.
+# Un volume nommé vide reprend le propriétaire et les droits du dossier de l'image au premier montage.
+FROM apache/kafka-native:4.3.2
+USER root
+RUN mkdir -p /var/lib/kafka/data && chown -R appuser:appuser /var/lib/kafka
+USER appuser

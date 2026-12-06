@@ -1,0 +1,109 @@
+{
+  "run_id": "20261204-165010",
+  "modele": "LogisticRegression",
+  "params": {
+    "regParam": 0.0,
+    "elasticNetParam": 0.5,
+    "maxIter": 100
+  },
+  "seuil": 0.57,
+  "donnees": "s3://<bucket>/processed",
+  "lignes": {
+    "train": 56559,
+    "validation": 13579,
+    "test": 18645,
+    "scoring": 2196
+  },
+  "poids_retard_train": 15.************28,
+  "plafonds_train": {
+    "est_delivery_days": [
+      10.************555,
+      47.************38
+    ],
+    "approval_hours": [
+      0.0,
+      86.************77
+    ],
+    "shipping_limit_days": [
+      3.************63,
+      18.7340625
+    ],
+    "price_total": [
+      11.55,
+      899.8
+    ],
+    "freight_total": [
+      7.78,
+      90.89
+    ],
+    "freight_ratio": [
+      0.************179947,
+      1.************2084
+    ],
+    "weight_total_g": [
+      100.0,
+      22350.0
+    ],
+    "volume_total_cm3": [
+      352.0,
+      134292.0
+    ]
+  },
+  "duree_entrainement_s": 16.3,
+  "duree_totale_s": 55.3,
+  "metriques": {
+    "validation": {
+      "roc_auc": 0.7496,
+      "pr_auc": 0.151,
+      "seuil": 0.57,
+      "tp": 445,
+      "fp": 2889,
+      "fn": 315,
+      "tn": 9930,
+      "precision": 0.1335,
+      "recall": 0.5855,
+      "f1": 0.2174,
+      "f2": 0.3491
+    },
+    "test": {
+      "roc_auc": 0.6238,
+      "pr_auc": 0.0625,
+      "seuil": 0.57,
+      "tp": 279,
+      "fp": 5574,
+      "fn": 393,
+      "tn": 12399,
+      "precision": 0.0477,
+      "recall": 0.4152,
+      "f1": 0.0855,
+      "f2": 0.1633
+    }
+  },
+  "scoring_alertes": 699,
+  "environnement": {
+    "driver": {
+      "hote": "ip-172-31-16-127.ec2.internal",
+      "python": "3.11.18",
+      "pyspark": "3.5.8+amzn.0",
+      "numpy": "1.26.4"
+    },
+    "executors": [
+      {
+        "hote": "ip-172-31-16-222.ec2.internal",
+        "python": "3.11.18",
+        "numpy": "1.26.4",
+        "pyspark": "3.5.8+amzn.0",
+        "xgboost": "absent"
+      },
+      {
+        "hote": "ip-172-31-20-140.ec2.internal",
+        "python": "3.11.18",
+        "numpy": "1.26.4",
+        "pyspark": "3.5.8+amzn.0",
+        "xgboost": "absent"
+      }
+    ],
+    "master": "yarn",
+    "parallelisme": 8
+  }
+}

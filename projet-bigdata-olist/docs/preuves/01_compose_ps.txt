@@ -1,0 +1,7 @@
+# docker compose --profile streaming ps  (04-12-2026 05:13)
+SERVICE          IMAGE                                                                     STATUS
+jupyter          sha256:193295e1a81102b053a5ee35b3eb6d2f7130bca6e5aadcc1743cbadd3769b8f3   Up 13 minutes
+kafka            olist-kafka:4.3.2                                                         Up 13 minutes (healthy)
+spark-master     olist-spark:4.3.0                                                         Up 13 minutes (healthy)
+spark-worker-1   olist-spark:4.3.0                                                         Up 13 minutes (healthy)
+spark-worker-2   olist-spark:4.3.0                                                         Up 13 minutes (healthy)

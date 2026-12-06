@@ -1,0 +1,68 @@
+# Image commune au master, aux 2 workers, et base de l'image Jupyter.
+# Comme tous les nœuds partent de la même image, ils ont exactement la même
+# version de Java, Spark, Python et des bibliothèques. C'est indispensable pour PySpark.
+#
+# Version « légère » pour le Mac (étape 1 bis, connexion très lente) :
+#   - base python:3.12-slim (Debian), multi-architecture (arm64 sur puce Apple) ;
+#   - Java 21 installé par apt (JRE sans interface graphique) ;
+#   - Spark 4.3.0 (Scala 2.13) NON téléchargé : on copie le paquet pyspark du venv du Mac,
+#     qui contient déjà tous les jars de Spark. Il arrive par le contexte de build
+#     « pyspark » (voir additional_contexts dans docker-compose.yml), sans passer par le réseau.
+FROM python:3.12-slim
+
+# ---------------------------------------------------------------------------
+# 1) Java (Spark 4 exige Java 17 ou 21) + procps (les scripts Spark appellent « ps »)
+#    --no-install-recommends : on évite des dizaines de Mo de paquets inutiles.
+# ---------------------------------------------------------------------------
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openjdk-21-jre-headless procps \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s /usr/lib/jvm/java-21-openjdk-* /usr/lib/jvm/java-21   # chemin identique en arm64 et amd64
+
+# ---------------------------------------------------------------------------
+# 2) Dépendances Python du ML distribué (XGBoost compris), installées à l'avance
+#    sur les nœuds qui exécutent les tâches (exigence 6.3).
+#    Placées AVANT la copie de Spark : si on modifie Spark ou la conf, Docker réutilise
+#    cette couche en cache et ne retélécharge pas les paquets.
+# ---------------------------------------------------------------------------
+COPY docker/requirements-spark.txt /tmp/requirements-spark.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-spark.txt && rm /tmp/requirements-spark.txt
+
+# ---------------------------------------------------------------------------
+# 3) Spark = paquet pyspark (code Python + jars + scripts bin/) et py4j (pont Python <-> JVM).
+#    On les place dans site-packages : « import pyspark » fonctionne sans PYTHONPATH,
+#    et /opt/spark est un simple lien vers ce dossier (SPARK_HOME habituel).
+# ---------------------------------------------------------------------------
+ARG SITE=/usr/local/lib/python3.12/site-packages
+# --chown : le propriétaire est fixé pendant la copie. Un « chown -R » après coup recopierait
+# les ~490 Mo de Spark dans une nouvelle couche (image plus lourde d'autant).
+# Spark doit pouvoir écrire dans $SPARK_HOME (dossiers work/ et logs/ des workers).
+COPY --from=pyspark --chown=1000:1000 pyspark ${SITE}/pyspark
+COPY --from=pyspark pyspark-4.3.0.dist-info ${SITE}/pyspark-4.3.0.dist-info
+COPY --from=pyspark py4j ${SITE}/py4j
+COPY --from=pyspark py4j-0.10.9.9.dist-info ${SITE}/py4j-0.10.9.9.dist-info
+RUN ln -s ${SITE}/pyspark /opt/spark && mkdir -p /opt/spark/conf && chown 1000:1000 /opt/spark/conf
+ENV SPARK_HOME=/opt/spark \
+    JAVA_HOME=/usr/lib/jvm/java-21 \
+    PYSPARK_PYTHON=python3 \
+    PYSPARK_DRIVER_PYTHON=python3
+ENV PATH=$SPARK_HOME/bin:$PATH
+
+# 4) Connecteur Kafka (4 jars téléchargés une fois par scripts/get_jars.sh, SHA-1 vérifiés).
+#    Placés dans $SPARK_HOME/jars : présents sur tous les nœuds, aucun --packages au lancement.
+COPY docker/jars/*.jar /opt/spark/jars/
+
+# 5) Configuration Spark commune (master, mémoire, partitions, fuseau horaire)
+COPY docker/conf/spark-defaults.conf /opt/spark/conf/spark-defaults.conf
+
+# 6) Utilisateur non privilégié « spark » (uid 1000). Sur Docker Desktop (Mac), le dossier
+#    monté reste inscriptible quel que soit l'uid ; sous Linux, 1000 correspond à l'utilisateur
+#    habituel de l'hôte, ce qui évite les « Permission denied » sur le Parquet et les checkpoints.
+ARG SPARK_UID=1000
+RUN set -eux; \
+    groupadd -g "$SPARK_UID" spark; \
+    useradd -m -u "$SPARK_UID" -g spark -s /bin/bash spark; \
+    mkdir -p /opt/workspace; \
+    chown spark:spark /opt/workspace
+WORKDIR /opt/workspace
+USER spark

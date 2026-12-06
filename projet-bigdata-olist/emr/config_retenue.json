@@ -1,0 +1,8 @@
+{
+  "modele": "LogisticRegression",
+  "params": {"regParam": 0.0, "elasticNetParam": 0.5, "maxIter": 100},
+  "preparation_lineaire": true,
+  "seuil": 0.57,
+  "origine": "étape 3b, notebooks/02_modeles.ipynb : meilleure PR-AUC sur la validation (0,151) ; seuil = max F2 sur la validation",
+  "remarque": "regParam = 0 : pas de régularisation, elasticNetParam est donc sans effet"
+}

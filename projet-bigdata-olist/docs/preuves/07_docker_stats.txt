@@ -1,0 +1,7 @@
+# docker stats --no-stream  (04-12-2026 05:13)
+NAME                     MEM USAGE / LIMIT    MEM %     CPU %
+olist-kafka-1            257.9MiB / 384MiB    67.17%    1.64%
+olist-spark-master-1     241.9MiB / 512MiB    47.25%    0.19%
+olist-jupyter-1          745.7MiB / 1.25GiB   58.26%    123.16%
+olist-spark-worker-1-1   494.9MiB / 1.25GiB   38.66%    154.61%
+olist-spark-worker-2-1   515.8MiB / 1.25GiB   40.29%    49.52%

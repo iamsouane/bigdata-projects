@@ -1,0 +1,4 @@
+# Kafka  (04-12-2026 05:15)
+SERVICE   IMAGE               STATUS
+kafka     olist-kafka:4.3.2   Up 15 minutes (healthy)
+port 9092 : accepte les connexions

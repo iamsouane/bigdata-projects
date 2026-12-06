@@ -1,0 +1,34 @@
+# 2026-12-04 17:02:38 — aws s3 ls s3://<bucket>/ --recursive (hors détails des étapes du modèle et des logs)
+2026-12-04 16:33:26  383 Bytes application/config_retenue.json
+2026-12-04 16:33:27    9.6 KiB application/ml.zip
+2026-12-04 16:33:27    7.4 KiB application/train_and_score.py
+2026-12-04 16:33:29    2.2 KiB processed/metadata.json
+2026-12-04 16:33:29  135.9 KiB processed/scoring/part-00000-7aa56431-984f-40e2-b23d-11d5265fdf36-c000.snappy.parquet
+2026-12-04 16:33:29   83.1 KiB processed/scoring/part-00001-7aa56431-984f-40e2-b23d-11d5265fdf36-c000.snappy.parquet
+2026-12-04 16:33:31    1.0 MiB processed/test/part-00000-73354129-1354-4d9a-9118-4ad47c96408e-c000.snappy.parquet
+2026-12-04 16:33:32  667.7 KiB processed/test/part-00001-73354129-1354-4d9a-9118-4ad47c96408e-c000.snappy.parquet
+2026-12-04 16:33:44    3.1 MiB processed/train/part-00000-0ddaf6b0-dafe-4fee-b000-79ac89bd263a-c000.snappy.parquet
+2026-12-04 16:33:52    1.9 MiB processed/train/part-00001-0ddaf6b0-dafe-4fee-b000-79ac89bd263a-c000.snappy.parquet
+2026-12-04 16:34:44  785.8 KiB processed/validation/part-00000-3acb2446-9262-4475-bd86-b819584e7626-c000.snappy.parquet
+2026-12-04 16:34:44  487.2 KiB processed/validation/part-00001-3acb2446-9262-4475-bd86-b819584e7626-c000.snappy.parquet
+2026-12-04 16:47:07    8.3 MiB raw/events/event_type=order_approved/part-00000-7224b765-09d6-4428-8b32-faffd17ea6dc.c000.zstd.parquet
+2026-12-04 16:47:07    8.2 MiB raw/events/event_type=order_approved/part-00001-7224b765-09d6-4428-8b32-faffd17ea6dc.c000.zstd.parquet
+2026-12-04 16:50:43    4.0 MiB raw/events/event_type=order_delivered/part-00000-7224b765-09d6-4428-8b32-faffd17ea6dc.c000.zstd.parquet
+2026-12-04 16:50:43    4.1 MiB raw/events/event_type=order_delivered/part-00001-7224b765-09d6-4428-8b32-faffd17ea6dc.c000.zstd.parquet
+2026-12-04 16:52:01   88.8 KiB raw/quarantine/part-00000-33699bbb-d7e7-48b3-9c5b-8fb501638bd6-c000.zstd.parquet
+2026-12-04 16:52:02   90.6 KiB raw/quarantine/part-00001-33699bbb-d7e7-48b3-9c5b-8fb501638bd6-c000.zstd.parquet
+2026-12-04 16:56:42    0 Bytes results/metrics/run_id=20261204-165010/_SUCCESS
+2026-12-04 16:56:42    2.1 KiB results/metrics/run_id=20261204-165010/part-00000-6e80ba83-0c23-4523-b6cf-1d66f0277d0b-c000.txt
+2026-12-04 16:56:32    0 Bytes results/model/run_id=20261204-165010/metadata/_SUCCESS
+2026-12-04 16:56:32  391 Bytes results/model/run_id=20261204-165010/metadata/part-00000
+2026-12-04 16:56:40    0 Bytes results/predictions/run_id=20261204-165010/scoring/_SUCCESS
+2026-12-04 16:56:40  112.4 KiB results/predictions/run_id=20261204-165010/scoring/part-00000-2ab0c06e-874f-4b3e-b7f0-e49ee766b608-c000.snappy.parquet
+2026-12-04 16:56:41    0 Bytes results/predictions/run_id=20261204-165010/scoring_csv/_SUCCESS
+2026-12-04 16:56:40   94.2 KiB results/predictions/run_id=20261204-165010/scoring_csv/part-00000-76f7ebbd-afe7-455e-a947-f4eedf0aefbc-c000.csv
+2026-12-04 16:56:38    0 Bytes results/predictions/run_id=20261204-165010/test/_SUCCESS
+2026-12-04 16:56:38  894.8 KiB results/predictions/run_id=20261204-165010/test/part-00000-8eb0f9e7-b929-4b0d-9156-a5db953d0a3f-c000.snappy.parquet
+2026-12-04 16:56:39    0 Bytes results/predictions/run_id=20261204-165010/test_csv/_SUCCESS
+2026-12-04 16:56:39  799.3 KiB results/predictions/run_id=20261204-165010/test_csv/part-00000-91f9c45d-eafc-4190-8864-b54fcc6d9fc6-c000.csv
+
+Total Objects: 174
+   Total Size: 35.3 MiB

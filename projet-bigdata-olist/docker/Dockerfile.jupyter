@@ -1,0 +1,14 @@
+# Image Jupyter = image Spark + JupyterLab (choix D1-b).
+# Le notebook est le DRIVER : comme il part de la même image que les workers,
+# il a la même version de Python et de PySpark. Pas d'erreur PYTHON_VERSION_MISMATCH.
+FROM olist-spark:4.3.0
+
+USER root
+# JupyterLab et matplotlib ne sont utiles que côté driver (visualisations) : on ne les installe pas sur les workers.
+RUN pip install --no-cache-dir jupyterlab matplotlib
+USER spark
+
+EXPOSE 8888 4040
+# Le jeton est lu dans la variable JUPYTER_TOKEN (fichier .env non versionné) ; voir docker-compose.yml.
+CMD ["jupyter", "lab", "--ip=0.0.0.0", "--port=8888", "--no-browser", \
+     "--ServerApp.root_dir=/opt/workspace"]
